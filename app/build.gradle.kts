@@ -5,20 +5,25 @@ plugins {
 }
 
 android {
-    namespace = "id.sodium.android"
+    namespace = "id.lokana.mobile"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.sodium.android"
+        applicationId = "id.lokana.mobile"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 6
+        versionName = "0.3.3"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Optimized test build: R8 + resource shrinking, signed
+            // with the debug key so Papah can install it directly.
+            // A Play/store build would swap in a real release key.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -36,6 +41,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }

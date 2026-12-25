@@ -1,24 +1,13 @@
-## Sodium-Android v0.1.0 — first prerelease (debug)
+# Lokana Mobile v0.3.3 — file update tidak menumpuk (APK uji)
 
-Native Kotlin rewrite of Sodium for Android. All your messaging services in one place.
+APK update hanya file sementara di folder privat aplikasi, bukan folder Download umum, dan sekarang terhapus otomatis. Belum diklaim fixed sebelum tes HP.
 
-### Included
+### Cleanup file update
+- Saat aplikasi dibuka, file APK update versi terpasang atau lebih lama dihapus otomatis (sesudah update selesai dan aplikasi dibuka lagi, file-nya hilang).
+- Batal unduh, unduhan gagal, atau verifikasi gagal: file update dihapus.
+- Batal di installer sistem: kembali ke aplikasi, file update dihapus.
+- Sebelum unduh update baru, file update lama dibersihkan; maksimum hanya satu file update.
+- File yang sedang diunduh atau installer sedang berjalan tidak dihapus di tengah jalan; ditandai pending cleanup dan dihapus pada start berikutnya.
 
-- 5 built-in services: WhatsApp Web, Telegram Web, Messenger, Instagram, X — each in its own WebView with desktop user-agent, logins kept between sessions.
-- Unread badges on the navigation bar/rail.
-- OS notifications when unread rises in the background (tap to open the service).
-- Settings: enable/disable services, notification toggle.
-- Adaptive UI (bottom bar on phones, rail on tablets) and edge-to-edge.
-
-### Install
-
-Download `app-debug.apk` below, allow install from unknown sources, open it, and log in to each service once.
-
-### Please note
-
-- **This is a debug-signed prerelease** (v0.1.0). It is installable and usable, but it is not a Play Store release build and has no release keystore yet.
-- Known limits: one WebView per enabled service stays alive (memory grows with services); unread comes from page titles only; notifications are count-only and only while the app is in the background; no JS dialogs or file chooser.
-
-### Source
-
-https://github.com/Thecaracter/Sodium-Android
+### Tes
+Update dari v0.3.2 ke v0.3.3 lewat auto-update, buka aplikasi sesudahnya, pastikan tidak ada file APK update tersisa dan storage tidak menumpuk. Data layanan dan login harus tetap ada.

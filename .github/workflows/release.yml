@@ -22,8 +22,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Make gradlew executable
         run: chmod +x gradlew
-      - name: Run unit tests and build debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+      - name: Run unit tests and build optimized APK (R8, debug-signed)
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+      - name: Also publish as app-debug.apk (v0.3.1 updater only knows that name)
+        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-debug.apk
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -31,4 +33,6 @@ jobs:
           body_path: RELEASE_NOTES.md
           prerelease: true
           fail_on_unmatched_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-debug.apk

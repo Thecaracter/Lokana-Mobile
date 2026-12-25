@@ -1,6 +1,6 @@
-# Sodium-Android
+# Lokana-Mobile
 
-**Sodium (Na) for Android** — all your social & messaging services in one place, native Kotlin. A native Android companion to [Thecaracter/Sodium](https://github.com/Thecaracter/Sodium) (desktop, Tauri), rewritten from scratch in Kotlin with Jetpack Compose. No Tauri, no WebView2 — the app runs on Android's own WebView.
+**Lokana Mobile** — ruang kerja admin di HP: WA pelanggan dan layanan web lain dalam satu aplikasi ringan, native Kotlin. Sama seperti Lokana desktop, kurangnya cuma Excel. Dulu bernama Sodium-Android, diganti nama 25 Des 2026. No Tauri — Android WebView asli.
 
 ## Features (MVP 0.1.0)
 
@@ -26,11 +26,11 @@
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Or download the APK from the [latest release](https://github.com/Thecaracter/Sodium-Android/releases) / CI artifact.
+Or download the APK from the [latest release](https://github.com/Thecaracter/Lokana-Mobile/releases) / CI artifact.
 
 ## Install
 
-1. Download `app-debug.apk` from the release (or the `sodium-android-debug` CI artifact).
+1. Download `app-debug.apk` from the release (or the `lokana-mobile-debug` CI artifact).
 2. On the phone: allow install from unknown sources when asked, then open the APK.
 3. Log in to each service once — sessions are kept by the WebView cookie store.
 
@@ -48,10 +48,10 @@ Or download the APK from the [latest release](https://github.com/Thecaracter/Sod
 ## Project structure
 
 ```
-app/src/main/java/id/sodium/android/
-├── MainActivity.kt / SodiumApplication.kt
+app/src/main/java/id/lokana/mobile/
+├── MainActivity.kt / LokanaApplication.kt
 ├── model/Service.kt            # built-in service list
-├── webview/                    # WebViewManager, UnreadParser, SodiumJsBridge, UrlUtils
+├── webview/                    # WebViewManager, UnreadParser, LokanaJsBridge, UrlUtils
 ├── data/SettingsRepository.kt  # DataStore preferences
 ├── notifications/              # UnreadNotifier, AppLifecycle
 └── ui/                         # MainScreen, MainViewModel, ServiceWebViews, SettingsScreen, theme

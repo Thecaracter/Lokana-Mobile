@@ -21,11 +21,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Make gradlew executable
         run: chmod +x gradlew
-      - name: Run unit tests and build debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
-      - name: Upload debug APK
+      - name: Run unit tests and build optimized APK (R8, debug-signed)
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+      - name: Run Android lint
+        run: ./gradlew lintRelease --stacktrace
+      - name: Upload lint report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sodium-android-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: lint-results-release
+          path: |
+            app/build/reports/lint-results-release.html
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportRelease/lint-results-release.txt
+          if-no-files-found: ignore
+      - name: Upload optimized APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lokana-mobile-release
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
