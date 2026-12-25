@@ -57,6 +57,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         // nags when up to date, never downloads without a tap.
         val autoUpdateEnabled = booleanPreferencesKey("auto_update_enabled")
         val updateLastCheck = longPreferencesKey("update_last_check")
+        val updateSnoozedTag = stringPreferencesKey("update_snoozed_tag")
+        val updateSnoozeUntil = longPreferencesKey("update_snooze_until")
         // Temporary downloads (v0.2.0): files live in the app cache
         // and are auto-deleted after being opened (on next app start)
         // or after 12 hours. Default ON; the user can keep files by
@@ -205,6 +207,22 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setUpdateLastCheck(nowMs: Long) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.updateLastCheck] = nowMs
+        }
+    }
+
+    /** Tag the user dismissed with "Nanti" (dialog snooze, red dot stays). */
+    val updateSnoozedTag: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.updateSnoozedTag]
+    }
+
+    val updateSnoozeUntil: Flow<Long> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.updateSnoozeUntil] ?: 0L
+    }
+
+    suspend fun setUpdateSnooze(tag: String, untilMs: Long) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.updateSnoozedTag] = tag
+            preferences[PreferencesKeys.updateSnoozeUntil] = untilMs
         }
     }
 

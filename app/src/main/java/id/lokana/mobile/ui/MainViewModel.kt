@@ -106,7 +106,11 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data class UpToDate(val latestVersion: String) : UpdateState
-    data class Available(val release: AppUpdate.ReleaseInfo) : UpdateState
+    /** [prompt] false = snoozed: red dot stays, dialog does not pop up. */
+    data class Available(
+        val release: AppUpdate.ReleaseInfo,
+        val prompt: Boolean = true,
+    ) : UpdateState
     data class Failed(val message: String, val rateLimited: Boolean = false) : UpdateState
     /** Android "install unknown apps" permission is not granted yet. */
     data class NeedInstallPermission(val release: AppUpdate.ReleaseInfo) : UpdateState
@@ -285,6 +289,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshPermission()
         maybeAutoCheckAppUpdate()
+        // Periodic re-check while the app stays active (every 6h,
+        // gated by the same last-check timestamp + toggle).
+        viewModelScope.launch {
+            while (true) {
+                delay(AppUpdate.AUTO_CHECK_INTERVAL_MS)
+                maybeAutoCheckAppUpdate()
+            }
+        }
         cleanupCachedDownloads()
         webViewManager.onDownload = { download -> onDownloadStarted(download) }
         viewModelScope.launch {
@@ -1167,7 +1179,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) { runUpdateCheck(silent = false) }
     }
 
-    /** Once-a-day automatic check on app start (default ON). */
+    /** Automatic check on app start + every 6h while active (default ON). */
     fun maybeAutoCheckAppUpdate() {
         viewModelScope.launch {
             val enabled = try {
@@ -1190,7 +1202,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val result = AppUpdater.check(currentVersion = BuildConfig.VERSION_NAME)
         repository.setUpdateLastCheck(System.currentTimeMillis())
         updateState.value = when (result) {
-            is CheckResult.Available -> UpdateState.Available(result.latest)
+            is CheckResult.Available -> {
+                val prompt = if (silent) {
+                    val snoozedTag = try { repository.updateSnoozedTag.first() } catch (_: Exception) { null }
+                    val snoozeUntil = try { repository.updateSnoozeUntil.first() } catch (_: Exception) { 0L }
+                    AppUpdate.shouldPromptUpdate(
+                        result.latest.tag, snoozedTag, snoozeUntil,
+                        System.currentTimeMillis(),
+                    )
+                } else {
+                    true
+                }
+                UpdateState.Available(result.latest, prompt = prompt)
+            }
             is CheckResult.UpToDate ->
                 if (silent) UpdateState.Idle else UpdateState.UpToDate(result.latest.displayVersion)
             CheckResult.NoReleases ->
@@ -1213,6 +1237,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissUpdate() {
         updateState.value = UpdateState.Idle
+    }
+
+    /** "Nanti": snooze this version's dialog 24h; the red dot stays. */
+    fun snoozeUpdate() {
+        val state = updateState.value as? UpdateState.Available ?: return
+        viewModelScope.launch {
+            repository.setUpdateSnooze(
+                state.release.tag,
+                System.currentTimeMillis() + AppUpdate.SNOOZE_MS,
+            )
+        }
+        updateState.value = state.copy(prompt = false)
+    }
+
+    /**
+     * Called when the app returns to foreground: if the user just
+     * granted "install unknown apps" in Settings, continue the
+     * download they asked for instead of making them tap again.
+     */
+    fun onAppResumedForUpdate() {
+        val state = updateState.value
+        if (state is UpdateState.NeedInstallPermission &&
+            AppUpdater.canRequestInstalls(getApplication())
+        ) {
+            downloadAppUpdate()
+        }
     }
 
     /**
@@ -1318,7 +1368,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         } catch (_: Exception) {
             // No settings page on this device; the user can grant it
-            // from Pengaturan > Aplikasi > Sodium > Instal aplikasi tak dikenal.
+            // from Pengaturan > Aplikasi > Lokana Mobile > Instal aplikasi tak dikenal.
         }
     }
 

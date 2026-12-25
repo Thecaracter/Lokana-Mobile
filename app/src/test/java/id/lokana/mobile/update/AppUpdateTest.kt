@@ -148,11 +148,39 @@ class AppUpdateTest {
         val hour = 60L * 60L * 1000L
         val now = 1_700_000_000_000L
         assertTrue(AppUpdate.shouldAutoCheck(true, 0L, now))
-        assertTrue(AppUpdate.shouldAutoCheck(true, now - 25 * hour, now))
+        assertTrue(AppUpdate.shouldAutoCheck(true, now - 7 * hour, now))
+        assertFalse(AppUpdate.shouldAutoCheck(true, now - 5 * hour, now))
         assertFalse(AppUpdate.shouldAutoCheck(true, now - 1 * hour, now))
         assertFalse(AppUpdate.shouldAutoCheck(false, 0L, now))
-        assertFalse(AppUpdate.shouldAutoCheck(false, now - 25 * hour, now))
+        assertFalse(AppUpdate.shouldAutoCheck(false, now - 7 * hour, now))
         // Clock moved backwards: due, rather than waiting forever.
         assertTrue(AppUpdate.shouldAutoCheck(true, now + hour, now))
+    }
+    @Test
+    fun parseReleasesPrefersReleaseApkAndReadsDigest() {
+        val json = """
+            [{"tag_name":"v0.3.2","name":"v0.3.2","prerelease":true,
+              "published_at":"2026-12-25T00:00:00Z","body":"auto-update",
+              "assets":[
+                {"name":"app-debug.apk",
+                 "browser_download_url":"https://github.com/Thecaracter/Lokana-Mobile/releases/download/v0.3.2/app-debug.apk",
+                 "size":100,"digest":"sha256:aaaa"},
+                {"name":"app-release.apk",
+                 "browser_download_url":"https://github.com/Thecaracter/Lokana-Mobile/releases/download/v0.3.2/app-release.apk",
+                 "size":200,"digest":"sha256:bbbb"}]}]
+        """.trimIndent()
+        val release = AppUpdate.latestRelease(json)
+        assertEquals(200L, release?.apkSize)
+        assertEquals("sha256:bbbb", release?.apkDigest)
+        assertTrue(release?.apkUrl?.endsWith("app-release.apk") == true)
+    }
+
+    @Test
+    fun snoozedVersionStaysQuietUntilSnoozeEnds() {
+        val now = 1_700_000_000_000L
+        assertFalse(AppUpdate.shouldPromptUpdate("v0.3.2", "v0.3.2", now + 1000, now))
+        assertTrue(AppUpdate.shouldPromptUpdate("v0.3.2", "v0.3.2", now - 1000, now))
+        assertTrue(AppUpdate.shouldPromptUpdate("v0.3.3", "v0.3.2", now + 1000, now))
+        assertTrue(AppUpdate.shouldPromptUpdate("v0.3.2", null, 0L, now))
     }
 }

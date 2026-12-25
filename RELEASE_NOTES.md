@@ -1,18 +1,14 @@
-# Lokana Mobile v0.3.1 — APK uji teroptimasi
+# Lokana Mobile v0.3.2 — auto-update APK uji
 
-Optimasi dan perbagus dari v0.3.0, menerapkan veto Ima/Jessica. Belum diklaim fixed sebelum tes HP.
+Bisa otomatis cek dan unduh update di Android, tapi install tidak bisa diam-diam untuk APK sideload: Android selalu meminta izin "Instal aplikasi tak dikenal" dan konfirmasi installer. Belum diklaim fixed sebelum tes HP.
 
-### Optimasi
-- APK build release R8 + shrink resources (sebelumnya debug tanpa minify 18.756.590 byte), tetap debug-signed supaya bisa diinstal langsung untuk tes.
-- Panel Muse tidak lagi diparkir 1dp: sheet tutup total, WebView dilepas dari tampilan dan di-pause, cookie di-flush, login/chat tetap dipertahankan saat dibuka lagi.
-- WebView layanan tetap lazy, hanya yang aktif berjalan.
+### Auto-update
+- Cek otomatis saat aplikasi dibuka dan tiap 6 jam selama aplikasi aktif, ke GitHub Releases Lokana-Mobile.
+- Ada versi baru: titik merah di tombol Cek update dan dialog "Update sekarang / Nanti" dengan catatan rilis ringkas. "Nanti" menunda dialog 24 jam untuk versi itu, titik merah tetap ada.
+- Update sekarang mengunduh APK dengan progress, verifikasi ukuran, SHA-256 dari GitHub, nama paket, versionCode lebih baru, dan sertifikat tanda tangan sama dengan aplikasi terpasang.
+- Belum ada izin install: diarahkan ke pengaturan Android, kembali ke aplikasi unduhan lanjut otomatis.
+- Offline atau gagal cek tidak mengganggu dan tidak spam dialog.
+- APK tetap debug-signed dengan kunci yang sama supaya update menimpa versi lama tanpa uninstall dan data/login tetap aman. Kalau kunci tanda tangan berubah, Android akan menolak update.
 
-### Perbagus
-- Kontras oranye diperbaiki: aksen gelap #A85527 (4,99:1 dengan teks cream), tile aktif oranye pucat teks cokelat gelap.
-- Area sentuh tile layanan, tombol tambah, dan pengaturan minimal 48dp walau ikon diperkecil slider.
-- Panel Muse berlabel jelas, sheet hampir penuh, tombol Back dan ketuk luar menutup, keyboard tidak menimpa.
-- Fresh install kosong ada penjelasan dan tombol "Tambah layanan pertama".
-- Sisa nama Sodium di tampilan/notifikasi/agent dibersihkan jadi Lokana; tidak ada menu Excel.
-
-### Install
-Download `app-release.apk`, izinkan instal aplikasi tak dikenal, buka, tambah layanan lewat +, login sekali per layanan dan di panel Muse.
+### Tes update
+Pasang v0.3.1 dulu, buka aplikasi, tunggu dialog update v0.3.2, ketuk Update sekarang, izinkan install bila diminta, konfirmasi installer. Data layanan dan login harus tetap ada sesudah update.

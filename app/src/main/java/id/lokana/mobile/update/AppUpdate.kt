@@ -22,11 +22,15 @@ object AppUpdate {
         "https://api.github.com/repos/Thecaracter/Lokana-Mobile/releases"
     const val RELEASES_PAGE_URL =
         "https://github.com/Thecaracter/Lokana-Mobile/releases"
-    const val APK_ASSET_NAME = "app-debug.apk"
+    /** Preferred asset first; older releases shipped app-debug.apk. */
+    val APK_ASSET_NAMES = listOf("app-release.apk", "app-debug.apk")
     const val APP_PACKAGE_NAME = "id.lokana.mobile"
 
-    /** Automatic checks run at most once a day, on app start. */
-    const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    /** Automatic checks: on app start, then at most every 6 hours while active. */
+    const val AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+
+    /** A dismissed update version stays quiet (dialog) for 24 hours; the red dot stays. */
+    const val SNOOZE_MS = 24L * 60L * 60L * 1000L
 
     // --- Semantic version ---
 
@@ -103,6 +107,8 @@ object AppUpdate {
         val body: String,
         val apkUrl: String,
         val apkSize: Long,
+        /** GitHub asset digest, e.g. "sha256:abc...", empty when absent. */
+        val apkDigest: String = "",
     ) {
         /** Display version without the leading "v" ("0.2.0"). */
         val displayVersion: String get() = tag.trim().removePrefix("v").removePrefix("V")
@@ -126,13 +132,15 @@ object AppUpdate {
             val tag = Json.str(obj["tag_name"]) ?: continue
             var apkUrl: String? = null
             var apkSize = 0L
-            for (asset in Json.arr(obj["assets"])) {
-                val assetObj = Json.obj(asset)
-                if (Json.str(assetObj["name"]) == APK_ASSET_NAME) {
-                    apkUrl = Json.str(assetObj["browser_download_url"])
-                    apkSize = Json.num(assetObj["size"]) ?: 0L
-                    break
-                }
+            var apkDigest = ""
+            val assets = Json.arr(obj["assets"]).map { Json.obj(it) }
+            for (wanted in APK_ASSET_NAMES) {
+                val assetObj = assets.firstOrNull { Json.str(it["name"]) == wanted }
+                    ?: continue
+                apkUrl = Json.str(assetObj["browser_download_url"])
+                apkSize = Json.num(assetObj["size"]) ?: 0L
+                apkDigest = Json.str(assetObj["digest"]) ?: ""
+                break
             }
             if (apkUrl.isNullOrBlank()) continue
             out.add(
@@ -143,6 +151,7 @@ object AppUpdate {
                     body = Json.str(obj["body"]) ?: "",
                     apkUrl = apkUrl,
                     apkSize = apkSize,
+                    apkDigest = apkDigest,
                 ),
             )
         }
@@ -178,7 +187,11 @@ object AppUpdate {
         }
     }
 
-    /** Auto-check is due when enabled and the last check is 24h+ old (or never). */
+    /** Dialog prompt is due unless this exact tag was snoozed and the snooze is still running. */
+    fun shouldPromptUpdate(tag: String, snoozedTag: String?, snoozeUntilMs: Long, nowMs: Long): Boolean =
+        tag != snoozedTag || nowMs >= snoozeUntilMs
+
+    /** Auto-check is due when enabled and the last check is 6h+ old (or never). */
     fun shouldAutoCheck(autoEnabled: Boolean, lastCheckMs: Long, nowMs: Long): Boolean {
         if (!autoEnabled) return false
         if (lastCheckMs <= 0L) return true

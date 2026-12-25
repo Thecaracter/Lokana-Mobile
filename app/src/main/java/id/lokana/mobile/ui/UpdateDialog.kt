@@ -56,7 +56,7 @@ fun UpdateDialog(
                 .border(1.dp, LkBorderStrong, RoundedCornerShape(16.dp))
                 .padding(20.dp),
         ) {
-            Text("Update Lokana-Mobile", color = LkText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("Update Lokana Mobile", color = LkText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Versi terpasang: v$currentVersion",
                 color = LkMuted,
@@ -72,7 +72,7 @@ fun UpdateDialog(
                 }
                 is UpdateState.UpToDate -> {
                     Text(
-                        "Lokana-Mobile sudah versi terbaru (v${state.latestVersion}).",
+                        "Lokana Mobile sudah versi terbaru (v${state.latestVersion}).",
                         color = LkText,
                         fontSize = 13.sp,
                     )
@@ -93,8 +93,21 @@ fun UpdateDialog(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
+                    val notes = release.body.lineSequence()
+                        .map { it.trim().removePrefix("- ").removePrefix("#").trim() }
+                        .filter { it.isNotBlank() }
+                        .take(4)
+                        .joinToString("\n") { "• $it" }
+                    if (notes.isNotBlank()) {
+                        Text(
+                            notes,
+                            color = LkMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                     Text(
-                        "Data dan login Anda tetap aman — update ini menimpa aplikasi yang ada, tanpa uninstall dan tanpa menghapus data.",
+                        "Data dan login Anda tetap aman — update ini menimpa aplikasi yang ada, tanpa uninstall dan tanpa menghapus data. Android akan meminta izin dan konfirmasi install, tidak bisa diam-diam.",
                         color = LkMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 8.dp),
@@ -106,7 +119,7 @@ fun UpdateDialog(
                 is UpdateState.NeedInstallPermission -> {
                     Text(
                         "Untuk memasang update, Android meminta izin \"Instal aplikasi tak dikenal\" untuk Lokana. " +
-                            "Buka pengaturan, aktifkan izinnya, lalu kembali dan ketuk \"Unduh & pasang\" lagi.",
+                            "Buka pengaturan, aktifkan izinnya, lalu kembali ke Lokana Mobile, unduhan lanjut otomatis.",
                         color = LkText,
                         fontSize = 13.sp,
                     )
@@ -153,7 +166,7 @@ fun UpdateDialog(
             Row(modifier = Modifier.fillMaxWidth()) {
                 when (state) {
                     is UpdateState.Available -> {
-                        PrimaryButton("Unduh & pasang", onClick = onDownload)
+                        PrimaryButton("Update sekarang", onClick = onDownload)
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = onDismiss) { Text("Nanti", color = LkText) }
                     }

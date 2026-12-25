@@ -14,6 +14,8 @@ import id.lokana.mobile.agent.HttpGet
 import id.lokana.mobile.agent.HttpTransport
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
+import id.lokana.mobile.BuildConfig
 
 /** Result of one update check against the GitHub Releases API. */
 sealed interface CheckResult {
@@ -132,30 +134,79 @@ object AppUpdater {
     }
 
     /**
-     * Verify a downloaded APK before prompting install: the file must
-     * exist, its size must match the asset size from the API, and its
-     * package name must be `id.lokana.mobile` (a wrong or tampered
-     * file is rejected here, never installed).
+     * Verify a downloaded APK before prompting install: size and
+     * SHA-256 digest (when GitHub provides one) must match the API,
+     * package must be `id.lokana.mobile`, versionCode must be newer,
+     * and the signing certificate must match the installed app
+     * (a wrong or tampered file is rejected here, never installed).
      */
     fun verifyDownload(context: Context, release: AppUpdate.ReleaseInfo): Boolean {
         val file = downloadFile(context, release)
         if (!file.exists() || !file.isFile) return false
         if (release.apkSize > 0 && file.length() != release.apkSize) return false
+        // SHA-256 digest from the GitHub API, when present.
+        val expectedHash = release.apkDigest.removePrefix("sha256:")
+        if (expectedHash.isNotBlank() && expectedHash != release.apkDigest) {
+            val actual = try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            } catch (_: Exception) {
+                return false
+            }
+            if (!actual.equals(expectedHash, ignoreCase = true)) return false
+        }
+        val pm = context.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val info = try {
-            val pm = context.packageManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageArchiveInfo(
                     file.absolutePath,
-                    PackageManager.PackageInfoFlags.of(0),
+                    PackageManager.PackageInfoFlags.of(flags.toLong()),
                 )
             } else {
                 @Suppress("DEPRECATION")
-                pm.getPackageArchiveInfo(file.absolutePath, 0)
+                pm.getPackageArchiveInfo(file.absolutePath, flags)
             }
         } catch (_: Exception) {
             null
         } ?: return false
-        return info.packageName == AppUpdate.APP_PACKAGE_NAME
+        if (info.packageName != AppUpdate.APP_PACKAGE_NAME) return false
+        // Must actually be a newer build than the installed one.
+        val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION") info.versionCode.toLong()
+        }
+        if (archiveCode <= BuildConfig.VERSION_CODE) return false
+        // Signing certificate must match the installed app, otherwise
+        // Android would reject the update over the existing install.
+        return try {
+            val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    context.packageName,
+                    PackageManager.PackageInfoFlags.of(flags.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, flags)
+            }
+            val installedCerts = installed.signingInfo?.apkContentsSigners
+                ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+            val archiveCerts = info.signingInfo?.apkContentsSigners
+                ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+            installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() &&
+                installedCerts.intersect(archiveCerts).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** True when the app may ask the system to install unknown apps. */

@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +106,21 @@ fun MainScreen(
     // show the dialog once per detected update, never when up to
     // date and never again until a new check runs.
     LaunchedEffect(updateState) {
-        if (updateState is UpdateState.Available) showUpdate = true
+        val s = updateState
+        if (s is UpdateState.Available && s.prompt) showUpdate = true
+    }
+
+    // Returning from the "install unknown apps" settings page:
+    // continue the update download automatically when granted.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumedForUpdate()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // PIN lock gates everything until unlocked (cold start only).
@@ -294,6 +309,9 @@ fun MainScreen(
                     updateState is UpdateState.Failed
                 ) {
                     viewModel.dismissUpdate()
+                } else if (updateState is UpdateState.Available) {
+                    // "Nanti": snooze the dialog 24h, red dot stays.
+                    viewModel.snoozeUpdate()
                 }
             },
         )
