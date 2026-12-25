@@ -1,19 +1,18 @@
-# Lokana Mobile v0.3.0 — APK uji pertama (debug)
+# Lokana Mobile v0.3.1 — APK uji teroptimasi
 
-Sodium-Android diganti nama jadi **Lokana Mobile**: sama seperti Lokana desktop, kurangnya cuma Excel (tidak ada menu Excel di mobile).
+Optimasi dan perbagus dari v0.3.0, menerapkan veto Ima/Jessica. Belum diklaim fixed sebelum tes HP.
 
-### Baru di build uji ini
-- Rebrand penuh: nama Lokana Mobile, logo #8 Lokana, glass oranye tenang (#C46A35 di cream), ikon Google Material, tanpa neon/biru nabrak.
-- Burger daftar layanan berkelompok (Chat/Kerja/Sosial/AI/Media/Belanja, bisa dilipat), grup bisa diisi saat tambah/edit layanan.
-- Panel Muse AI (tombol bintang): muse.ai resmi, login persisten, tutup panel tidak mereset chat. Agent API tetap ada.
-- Slider ukuran ikon 32–56px di Pengaturan.
-- Cek update tetap terlihat, titik merah bila update ada.
-- Fresh install mulai kosong (tidak ada layanan terisi), bottom bar di atas navigasi sistem (insets).
-- WebView lazy + ditahan seperlunya (RAM hemat, login/no-reload terjaga), adblock hanya YouTube.
+### Optimasi
+- APK build release R8 + shrink resources (sebelumnya debug tanpa minify 18.756.590 byte), tetap debug-signed supaya bisa diinstal langsung untuk tes.
+- Panel Muse tidak lagi diparkir 1dp: sheet tutup total, WebView dilepas dari tampilan dan di-pause, cookie di-flush, login/chat tetap dipertahankan saat dibuka lagi.
+- WebView layanan tetap lazy, hanya yang aktif berjalan.
+
+### Perbagus
+- Kontras oranye diperbaiki: aksen gelap #A85527 (4,99:1 dengan teks cream), tile aktif oranye pucat teks cokelat gelap.
+- Area sentuh tile layanan, tombol tambah, dan pengaturan minimal 48dp walau ikon diperkecil slider.
+- Panel Muse berlabel jelas, sheet hampir penuh, tombol Back dan ketuk luar menutup, keyboard tidak menimpa.
+- Fresh install kosong ada penjelasan dan tombol "Tambah layanan pertama".
+- Sisa nama Sodium di tampilan/notifikasi/agent dibersihkan jadi Lokana; tidak ada menu Excel.
 
 ### Install
-Download `app-debug.apk`, izinkan instal aplikasi tak dikenal, buka, tambah layanan lewat +, login sekali per layanan dan di panel Muse.
-
-### Catatan
-- Debug-signed prerelease untuk tes HP, bukan Play Store. Belum diklaim fixed sebelum tes HP.
-- applicationId baru `id.lokana.mobile` — terinstal sebagai aplikasi baru di samping Sodium lama, data lama tidak terbawa.
+Download `app-release.apk`, izinkan instal aplikasi tak dikenal, buka, tambah layanan lewat +, login sekali per layanan dan di panel Muse.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -98,7 +99,10 @@ fun ServiceTile(
     }
     Box(
         modifier = Modifier
-            .size(if (showName) size + 14.dp else size)
+            .size(
+                width = maxOf(48.dp, if (showName) 64.dp else size),
+                height = maxOf(48.dp, if (showName) size + 16.dp else size),
+            )
             .alpha(if (service.enabled) 1f else 0.4f),
         contentAlignment = Alignment.Center,
     ) {
@@ -120,7 +124,7 @@ fun ServiceTile(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick),
         ) {
             Box(
                 modifier = Modifier
@@ -173,10 +177,11 @@ fun ServiceTile(
             if (showName) {
                 Text(
                     text = service.name,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     color = if (active) LkText else LkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.width(64.dp),
                 )
             }
@@ -218,15 +223,15 @@ fun LokanaTopBar(
             // takes the status-bar inset itself (same fix family as
             // the bottom bar / 3-button nav report 2026-12-06).
             .statusBarsPadding()
-            .height(44.dp)
+            .height(52.dp)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMenuClick, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
             Icon(Icons.Default.Menu, contentDescription = "Daftar layanan berkelompok", tint = LkMuted)
         }
-        IconButton(onClick = onReload, enabled = current != null, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onReload, enabled = current != null, modifier = Modifier.size(44.dp)) {
             Icon(Icons.Default.Refresh, contentDescription = "Muat ulang layanan aktif", tint = LkMuted)
         }
         Text(
@@ -240,17 +245,17 @@ fun LokanaTopBar(
         )
         // Zoom control (- 100% +), like desktop .zoomCtl.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onZoomOut, enabled = current != null, modifier = Modifier.size(30.dp, 28.dp)) {
+            TextButton(onClick = onZoomOut, enabled = current != null, modifier = Modifier.size(40.dp, 44.dp)) {
                 Text("−", color = LkText, fontSize = 14.sp)
             }
-            TextButton(onClick = onZoomReset, enabled = current != null, modifier = Modifier.width(54.dp).height(28.dp)) {
+            TextButton(onClick = onZoomReset, enabled = current != null, modifier = Modifier.width(56.dp).height(44.dp)) {
                 Text("$zoomPercent%", color = LkText, fontSize = 12.sp)
             }
-            TextButton(onClick = onZoomIn, enabled = current != null, modifier = Modifier.size(30.dp, 28.dp)) {
+            TextButton(onClick = onZoomIn, enabled = current != null, modifier = Modifier.size(40.dp, 44.dp)) {
                 Text("+", color = LkText, fontSize = 14.sp)
             }
         }
-        IconButton(onClick = onMuteClick, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onMuteClick, modifier = Modifier.size(44.dp)) {
             Icon(
                 Icons.Default.NotificationsOff,
                 contentDescription = "Mode Senyap",
@@ -258,7 +263,7 @@ fun LokanaTopBar(
             )
         }
         Box {
-            IconButton(onClick = onInboxClick, modifier = Modifier.size(30.dp)) {
+            IconButton(onClick = onInboxClick, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Default.Inbox, contentDescription = "Notifikasi semua layanan", tint = LkMuted)
             }
             if (uiState.inboxItems.isNotEmpty()) {
@@ -266,7 +271,7 @@ fun LokanaTopBar(
             }
         }
         Box {
-            IconButton(onClick = onDownloadsClick, modifier = Modifier.size(30.dp)) {
+            IconButton(onClick = onDownloadsClick, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Default.Download, contentDescription = "Unduhan", tint = LkMuted)
             }
             if (uiState.downloadBadgeCount > 0) {
@@ -275,14 +280,14 @@ fun LokanaTopBar(
         }
         // AI Agent (desktop: lightning button in the topbar). The
         // parity batch missed this button — it opens the agent panel.
-        IconButton(onClick = onMuseClick, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onMuseClick, modifier = Modifier.size(44.dp)) {
             Icon(
                 Icons.Default.AutoAwesome,
                 contentDescription = "Panel Muse AI",
                 tint = LkAccent,
             )
         }
-        IconButton(onClick = onAgentClick, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onAgentClick, modifier = Modifier.size(44.dp)) {
             Icon(
                 Icons.Default.Bolt,
                 contentDescription = "Lokana AI Agent",
@@ -290,7 +295,7 @@ fun LokanaTopBar(
             )
         }
         Box {
-            TextButton(onClick = onCheckUpdate, modifier = Modifier.height(30.dp)) {
+            TextButton(onClick = onCheckUpdate, modifier = Modifier.height(44.dp)) {
                 Text("Cek update", color = if (updateAvailable) LkAccent else LkMuted, fontSize = 12.sp)
             }
             if (updateAvailable) {
@@ -351,7 +356,7 @@ fun WelcomeScreen(onAddService: (Service) -> Unit, onSkip: () -> Unit = {}) {
         Spacer(Modifier.height(16.dp))
         Text("Lokana Mobile", color = LkText, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Ruang kerja admin di HP: WA pelanggan dan layanan lain dalam satu aplikasi ringan. Tanpa Excel — Excel tetap di Lokana desktop.",
+            "Ruang kerja admin di HP: WA pelanggan dan layanan lain dalam satu aplikasi ringan. ",
             color = LkMuted,
             fontSize = 16.sp,
             modifier = Modifier.padding(top = 10.dp),
@@ -373,14 +378,14 @@ fun WelcomeScreen(onAddService: (Service) -> Unit, onSkip: () -> Unit = {}) {
         )
         Spacer(Modifier.height(22.dp))
         Text(
-            "Pilih layanan di bawah untuk memulai · Ketuk + untuk menambah layanan",
+            "Belum ada layanan. Tambah layanan pertama untuk mulai.",
             color = LkMuted,
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(16.dp))
         var showPicker by remember { mutableStateOf(false) }
         TextButton(onClick = { showPicker = true }) {
-            Text("Pilih layanan", color = LkAccent, fontWeight = FontWeight.Bold)
+            Text("Tambah layanan pertama", color = LkAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
         if (showPicker) {
             AddServiceDialog(

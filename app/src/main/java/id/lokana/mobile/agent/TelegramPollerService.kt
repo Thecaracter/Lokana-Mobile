@@ -66,7 +66,7 @@ class TelegramPollerService : Service() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Sodium Agent", NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(CHANNEL_ID, "Lokana Agent", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Agent Telegram aktif dan menunggu pesan"
                 },
             )
@@ -81,7 +81,7 @@ class TelegramPollerService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("Sodium Agent aktif")
+            .setContentTitle("Lokana Agent aktif")
             .setContentText("Menunggu pesan Telegram")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
@@ -136,7 +136,7 @@ class TelegramPollerService : Service() {
                                 TelegramApi.sendMessage(
                                     config.tgToken,
                                     update.chatId,
-                                    "Sodium Agent terhubung. Chat ini sekarang menjadi chat pemilik — hanya chat ini yang dijawab.",
+                                    "Lokana Agent terhubung. Chat ini sekarang menjadi chat pemilik — hanya chat ini yang dijawab.",
                                 )
                             }
                         } catch (_: Exception) {

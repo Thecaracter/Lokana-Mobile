@@ -1,7 +1,7 @@
-// Sodium — YouTube adblock (script version 1.1.0, see manifest.json)
+// Lokana — YouTube adblock (script version 1.1.0, see manifest.json)
 //
-// Maintained in the Sodium repo (adblock/youtube.js) so it can be
-// updated independently of app releases: Sodium periodically
+// Maintained in the Lokana repo (adblock/youtube.js) so it can be
+// updated independently of app releases: Lokana periodically
 // downloads the newest version of this file and injects it into
 // YouTube service webviews at creation time. The copy bundled with
 // the app is the fallback until a download succeeds.
@@ -12,7 +12,7 @@
 // own speed and mute state. Seeking to the end of the ad is only a
 // bonus attempt: YouTube's ad player reverts seeks, so playback
 // rate is the strategy that actually finishes ads.
-// It only ever runs on youtube.com hosts (Sodium checks before
+// It only ever runs on youtube.com hosts (Lokana checks before
 // injecting; the script checks again here). Not 100% by design:
 // some YouTube ads are served from the same domains as the video
 // itself, and YouTube actively detects blockers.
@@ -20,8 +20,8 @@
   "use strict";
   var host = location.hostname || "";
   if (host !== "youtube.com" && !/\.youtube\.com$/.test(host)) return;
-  if (window.__sodiumYtAdblock) return;
-  window.__sodiumYtAdblock = true;
+  if (window.__lokanaYtAdblock) return;
+  window.__lokanaYtAdblock = true;
 
   var CSS_HIDE = [
     "ytd-display-ad-renderer",
@@ -40,9 +40,9 @@
 
   function injectStyle() {
     try {
-      if (document.getElementById("sodium-yt-adblock-style")) return;
+      if (document.getElementById("lokana-yt-adblock-style")) return;
       var st = document.createElement("style");
-      st.id = "sodium-yt-adblock-style";
+      st.id = "lokana-yt-adblock-style";
       st.textContent = CSS_HIDE;
       (document.head || document.documentElement).appendChild(st);
     } catch (e) { /* page not ready yet; the observer retries */ }

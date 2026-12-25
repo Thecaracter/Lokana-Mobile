@@ -134,13 +134,13 @@ data class AgentConfigUi(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val sodiumApplication = application as LokanaApplication
-    private val repository = sodiumApplication.settingsRepository
-    private val webViewManager = sodiumApplication.webViewManager
-    private val secretCodec = sodiumApplication.secretCodec
+    private val lokanaApplication = application as LokanaApplication
+    private val repository = lokanaApplication.settingsRepository
+    private val webViewManager = lokanaApplication.webViewManager
+    private val secretCodec = lokanaApplication.secretCodec
 
     /** The process-scoped agent engine (shared with the Telegram poller). */
-    val agentEngine: AgentEngine get() = sodiumApplication.agentEngine
+    val agentEngine: AgentEngine get() = lokanaApplication.agentEngine
 
     val agentConfig: StateFlow<AgentConfigUi> = combine(
         repository.agentEnabled,
@@ -574,14 +574,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val salt = PinLock.generateSalt()
         viewModelScope.launch { repository.setPin(salt, PinLock.hash(pin, salt)) }
         unlockedFlow.value = true
-        sodiumApplication.agentUnlocked = true
+        lokanaApplication.agentUnlocked = true
         return true
     }
 
     fun clearPin() {
         viewModelScope.launch { repository.setPin(null, null) }
         unlockedFlow.value = true
-        sodiumApplication.agentUnlocked = true
+        lokanaApplication.agentUnlocked = true
     }
 
     fun unlock(pin: String): Boolean {
@@ -589,7 +589,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ok = PinLock.verify(pin, currentPinSalt, currentPinHash)
         if (ok) {
             unlockedFlow.value = true
-            sodiumApplication.agentUnlocked = true
+            lokanaApplication.agentUnlocked = true
         }
         return ok
     }

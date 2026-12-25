@@ -568,7 +568,7 @@ fun PinLockScreen(onUnlock: (String) -> Boolean) {
                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(LkAccent),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Na", color = LkOnAccent, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text("L", color = LkOnAccent, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             }
             Spacer(Modifier.height(16.dp))
             Text("Lokana terkunci", color = LkText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

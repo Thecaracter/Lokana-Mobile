@@ -85,7 +85,7 @@ object AppUpdater {
     /** File name inside the app-private Downloads folder. */
     fun downloadFileName(release: AppUpdate.ReleaseInfo): String {
         val safeTag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return "sodium-update-$safeTag.apk"
+        return "lokana-update-$safeTag.apk"
     }
 
     fun downloadFile(context: Context, release: AppUpdate.ReleaseInfo): File =

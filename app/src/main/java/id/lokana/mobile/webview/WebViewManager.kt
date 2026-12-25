@@ -312,8 +312,8 @@ class WebViewManager(context: Context) {
         try {
             val printManager =
                 appContext.getSystemService(Context.PRINT_SERVICE) as PrintManager
-            val adapter = webView.createPrintDocumentAdapter("Sodium - ${service?.name ?: id}")
-            printManager.print("Sodium - ${service?.name ?: id}", adapter, null)
+            val adapter = webView.createPrintDocumentAdapter("Lokana - ${service?.name ?: id}")
+            printManager.print("Lokana - ${service?.name ?: id}", adapter, null)
             true
         } catch (_: Exception) {
             false
@@ -435,6 +435,6 @@ class WebViewManager(context: Context) {
          * read once on service switch via `WebView.title`.
          */
         const val TITLE_OBSERVER_JS =
-            """(function(){if(window.__sodiumTitleObserver)return;window.__sodiumTitleObserver=true;var last=document.title;function report(){if(document.title!==last){last=document.title;try{Sodium.onTitle(document.title);}catch(e){}} } new MutationObserver(report).observe(document.querySelector('title')||document.head,{subtree:true,childList:true,characterData:true});})();"""
+            """(function(){if(window.__lokanaTitleObserver)return;window.__lokanaTitleObserver=true;var last=document.title;function report(){if(document.title!==last){last=document.title;try{Lokana.onTitle(document.title);}catch(e){}} } new MutationObserver(report).observe(document.querySelector('title')||document.head,{subtree:true,childList:true,characterData:true});})();"""
     }
 }

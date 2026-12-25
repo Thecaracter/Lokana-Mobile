@@ -185,7 +185,7 @@ class AgentEngine(
             }
             val config = configSnapshot()
             if (userText.equals("ping", ignoreCase = true) || userText == "/start") {
-                appendMessage("agent", "pong! Sodium Agent aktif dan terhubung.", source)
+                appendMessage("agent", "pong! Lokana Agent aktif dan terhubung.", source)
                 return
             }
             if (!config.enabled) {
@@ -398,7 +398,7 @@ class AgentEngine(
                 val sendTg = argBool(args, "send_to_telegram")
                 val png = host.screenshot(activeId)
                     ?: return "ERROR: Screenshot gagal (layanan belum dimuat?)."
-                val fileName = "sodium_${activeId}_${System.currentTimeMillis()}.png"
+                val fileName = "lokana_${activeId}_${System.currentTimeMillis()}.png"
                 val file = File(screenshotsDir, fileName).apply { writeBytes(png) }
                 var note = "Screenshot tersimpan di: ${file.absolutePath} (${png.size} bytes)"
                 if (sendTg) {
@@ -583,7 +583,7 @@ class AgentEngine(
             } else {
                 memories.joinToString("\n") { "- ${it.text} (disimpan ${it.source})" }
             }
-            return "Kamu adalah asisten AI pengelola toko online di dalam aplikasi Sodium.\n" +
+            return "Kamu adalah asisten AI pengelola toko online di dalam aplikasi Lokana Mobile.\n" +
                 "Jawab dalam bahasa Indonesia yang ringkas, jelas, dan jujur.\n\n" +
                 "Layanan yang boleh kamu akses saat ini:\n$svcLines\n" +
                 "Fakta yang kamu ingat tentang pengguna:\n$memoryLines\n\n" +

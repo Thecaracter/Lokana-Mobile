@@ -56,9 +56,9 @@ import id.lokana.mobile.ui.theme.LkMuted
 import id.lokana.mobile.ui.theme.LkRaised
 
 /**
- * Sodium main layout (desktop parity, adapted for phone):
+ * Lokana Mobile main layout (desktop parity, adapted for phone):
  * - Wide (tablet, >= 600dp): left rail 76px like desktop, topbar 44px.
- * - Phone: topbar 44px + bottom bar 64px (Sodium's mobile adaptation).
+ * - Phone: topbar 44px + bottom bar 64px (mobile adaptation).
  * - No service selected (first run): the Welcome screen, never an
  *   auto-opened WhatsApp.
  */
@@ -379,7 +379,7 @@ private fun LokanaRail(
         IconButton(
             onClick = onSettings,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .background(LkRaised, RoundedCornerShape(14.dp))
                 .border(1.dp, LkBorder, RoundedCornerShape(14.dp)),
         ) {
@@ -411,7 +411,7 @@ private fun LokanaBottomBar(
             // It sits inside the background so the inset strip keeps
             // the chrome colour; the 64dp height is the bar itself.
             .navigationBarsPadding()
-            .height(64.dp)
+            .height(maxOf(64.dp, (uiState.iconSizePx + 16).dp))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -439,7 +439,7 @@ private fun LokanaBottomBar(
         IconButton(
             onClick = onSettings,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .background(LkRaised, RoundedCornerShape(14.dp))
                 .border(1.dp, LkBorder, RoundedCornerShape(14.dp)),
         ) {
@@ -453,11 +453,11 @@ private fun LokanaBottomBar(
 private fun AddButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .dashedBorder(LkMuted, 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
             Text("+", color = LkMuted, fontSize = 22.sp)
         }
     }

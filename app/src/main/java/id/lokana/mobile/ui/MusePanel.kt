@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,14 +34,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -61,11 +63,13 @@ import id.lokana.mobile.ui.theme.LkRaised
 import id.lokana.mobile.ui.theme.LkText
 
 /**
- * Muse AI panel (burger AI, like Lokana desktop): official muse.ai in
- * a WebView. The WebView is created once and kept composed (hidden at
- * 1dp/alpha 0 when closed) so closing the panel never destroys the
- * session or resets the chat — login persists via Android cookies,
- * flushed to disk. Password is never read or stored by Lokana.
+ * Muse AI sheet (burger AI, like Lokana desktop): official muse.ai
+ * in a WebView created once and retained in memory while the sheet is
+ * closed — it is NOT composed at 1dp when closed (veto Ima: a parked
+ * 1dp WebView can leak touch/focus/keyboard). Closing detaches and
+ * pauses it, flushes cookies, and removes it from composition fully;
+ * reopening re-attaches the same instance, so login/chat survive.
+ * Password is never read or stored by Lokana.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -83,39 +87,53 @@ fun MusePanel(visible: Boolean, onClose: () -> Unit, onOpenAgent: () -> Unit) {
             loadUrl("https://muse.ai/")
         }
     }
-    if (!visible) {
-        // Parked, not destroyed: keeps login + chat state.
-        Box(Modifier.size(1.dp).alpha(0f)) {
-            AndroidView(factory = { webView }, modifier = Modifier.size(1.dp))
+    LaunchedEffect(visible) {
+        if (visible) {
+            webView.onResume()
+        } else {
+            webView.clearFocus()
+            webView.onPause()
+            CookieManager.getInstance().flush()
         }
-        return
     }
+    if (!visible) return
+    BackHandler { onClose() }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x66000000)),
+            .background(Color(0x66000000))
+            .clickable { onClose() },
     ) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.96f)
                 .fillMaxHeight()
+                .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                 .background(LkChrome)
-                .border(1.dp, LkBorderStrong)
+                .border(1.dp, LkBorderStrong, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                .clickable(enabled = false) {}
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "Muse AI",
-                    color = LkText,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                )
+                Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(
+                        "Muse AI",
+                        color = LkText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Login resmi muse.ai, tetap masuk setelah ditutup",
+                        color = LkMuted,
+                        fontSize = 11.sp,
+                    )
+                }
                 TextButton(onClick = onOpenAgent) {
                     Text("Agent", color = LkAccent, fontSize = 13.sp)
                 }
@@ -129,6 +147,11 @@ fun MusePanel(visible: Boolean, onClose: () -> Unit, onOpenAgent: () -> Unit) {
             AndroidView(
                 factory = { webView },
                 modifier = Modifier.fillMaxSize().background(LkBg),
+                onRelease = { view ->
+                    view.clearFocus()
+                    view.onPause()
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                },
             )
         }
     }
@@ -177,10 +200,14 @@ fun ServiceGroupDialog(
                 Spacer(Modifier.height(8.dp))
                 if (services.isEmpty()) {
                     Text(
-                        "Belum ada layanan. Ketuk + untuk menambah.",
+                        "Belum ada layanan. Tambah layanan pertama untuk mulai.",
                         color = LkMuted,
                         fontSize = 13.sp,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(onClick = onAdd) {
+                        Text("Tambah layanan pertama", color = LkAccent, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for ((group, items) in grouped) {
@@ -223,7 +250,7 @@ fun ServiceGroupDialog(
                                             RoundedCornerShape(12.dp),
                                         )
                                         .clickable { onSelect(service.id) }
-                                        .padding(vertical = 8.dp, horizontal = 10.dp),
+                                        .padding(vertical = 10.dp, horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     ServiceTileIcon(service = service, iconSizePx = 36)

@@ -12,13 +12,18 @@ android {
         applicationId = "id.lokana.mobile"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Optimized test build: R8 + resource shrinking, signed
+            // with the debug key so Papah can install it directly.
+            // A Play/store build would swap in a real release key.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

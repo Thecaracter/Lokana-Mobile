@@ -608,7 +608,7 @@ fun SettingsScreen(
             item {
                 SettingRow(
                     title = "Lokana-Mobile ${BuildConfig.VERSION_NAME}",
-                    subtitle = "Lokana Mobile — ruang kerja admin di HP: WA pelanggan dan layanan lain, tanpa Excel.",
+                    subtitle = "Lokana Mobile — ruang kerja admin di HP: WA pelanggan dan layanan lain dalam satu aplikasi ringan.",
                     trailing = {},
                 )
             }
