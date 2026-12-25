@@ -96,9 +96,64 @@ object AppUpdater {
             downloadFileName(release),
         )
 
+    private fun pendingMarker(context: Context): File =
+        File(context.filesDir, "update-pending-cleanup.txt")
+
+    /** Mark the update APK for deletion on the next app start. */
+    fun markPendingCleanup(context: Context, release: AppUpdate.ReleaseInfo) {
+        try { pendingMarker(context).writeText(release.tag) } catch (_: Exception) { }
+    }
+
+    fun clearPendingCleanup(context: Context) {
+        try { pendingMarker(context).delete() } catch (_: Exception) { }
+    }
+
+    /** Delete one update APK (cancel/failure/verification failure). */
+    fun deleteUpdateFile(context: Context, release: AppUpdate.ReleaseInfo) {
+        try { downloadFile(context, release).delete() } catch (_: Exception) { }
+        clearPendingCleanup(context)
+    }
+
+    /** Delete every update APK so at most one ever exists. */
+    fun deleteAllUpdateFiles(context: Context) {
+        try {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?.listFiles()
+                ?.filter { AppUpdate.updateFileVersion(it.name) != null }
+                ?.forEach { it.delete() }
+        } catch (_: Exception) { }
+        clearPendingCleanup(context)
+    }
+
+    /**
+     * Start-of-app cleanup: remove update APKs that are installed
+     * already, stale, or marked pending before the installer ran.
+     * Never touches a newer unmarked file (ready to install) and
+     * never runs while a download/installer is in flight in this
+     * process, because it only runs once from ViewModel init.
+     */
+    fun cleanupOnStart(context: Context) {
+        val pending = try {
+            pendingMarker(context).takeIf { it.exists() }?.readText()?.trim()
+        } catch (_: Exception) { null }
+        try {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?.listFiles()
+                ?.filter {
+                    AppUpdate.shouldDeleteUpdateFileOnStart(
+                        it.name, BuildConfig.VERSION_NAME, pending,
+                    )
+                }
+                ?.forEach { it.delete() }
+        } catch (_: Exception) { }
+        if (pending != null) clearPendingCleanup(context)
+    }
+
     /** Enqueue the APK download; returns the DownloadManager id, or -1 on failure. */
     fun enqueueDownload(context: Context, release: AppUpdate.ReleaseInfo): Long {
         if (!AppUpdate.isAllowedDownloadUrl(release.apkUrl)) return -1
+        // Only one temporary update APK may exist at a time.
+        deleteAllUpdateFiles(context)
         val request = DownloadManager.Request(Uri.parse(release.apkUrl))
             .setTitle("Update Lokana-Mobile ${release.displayVersion}")
             .setDescription("Mengunduh update — data dan login Anda tetap aman.")

@@ -298,6 +298,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         cleanupCachedDownloads()
+        viewModelScope.launch(Dispatchers.IO) { AppUpdater.cleanupOnStart(getApplication()) }
         webViewManager.onDownload = { download -> onDownloadStarted(download) }
         viewModelScope.launch {
             AppLifecycle.isForeground.collect { isForeground ->
@@ -1257,6 +1258,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * download they asked for instead of making them tap again.
      */
     fun onAppResumedForUpdate() {
+        // Returned from the system installer without the app being
+        // replaced: the user cancelled, so the temporary APK goes.
+        if (installerLaunched) {
+            installerLaunched = false
+            val ready = updateState.value as? UpdateState.ReadyToInstall
+            if (ready != null) {
+                AppUpdater.deleteUpdateFile(getApplication(), ready.release)
+                updateState.value = UpdateState.Idle
+                return
+            }
+        }
         val state = updateState.value
         if (state is UpdateState.NeedInstallPermission &&
             AppUpdater.canRequestInstalls(getApplication())
@@ -1296,12 +1308,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             while (true) {
                 val progress = AppUpdater.queryDownload(context, downloadId)
                 if (progress == null) {
+                    AppUpdater.deleteUpdateFile(context, release)
                     updateState.value = UpdateState.Failed("Unduhan hilang — coba lagi.")
                     return@launch
                 }
                 when (progress.status) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
-                        updateState.value = if (AppUpdater.verifyDownload(context, release)) {
+                        val verified = AppUpdater.verifyDownload(context, release)
+                        if (!verified) AppUpdater.deleteUpdateFile(context, release)
+                        updateState.value = if (verified) {
                             UpdateState.ReadyToInstall(release)
                         } else {
                             UpdateState.Failed(
@@ -1311,6 +1326,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
                     DownloadManager.STATUS_FAILED -> {
+                        AppUpdater.deleteUpdateFile(context, release)
                         updateState.value = UpdateState.Failed("Unduhan gagal — periksa koneksi internet.")
                         return@launch
                     }
@@ -1331,7 +1347,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** DownloadManager id of the in-progress update download (-1 = none). */
     private var updateDownloadId: Long = -1L
 
+    /** True while the system installer screen is (was just) open. */
+    private var installerLaunched: Boolean = false
+
     fun cancelUpdateDownload() {
+        val downloading = updateState.value as? UpdateState.Downloading
+        if (downloading != null) {
+            AppUpdater.deleteUpdateFile(getApplication(), downloading.release)
+        }
         if (updateDownloadId != -1L) {
             try {
                 val manager = getApplication<Application>()
@@ -1353,9 +1376,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             updateState.value = UpdateState.Failed("File update tidak ditemukan — unduh ulang.")
             return
         }
+        // Temporary APK: deleted on next start / on installer return.
+        AppUpdater.markPendingCleanup(getApplication(), state.release)
+        installerLaunched = true
         try {
             getApplication<Application>().startActivity(intent)
         } catch (_: Exception) {
+            installerLaunched = false
+            AppUpdater.deleteUpdateFile(getApplication(), state.release)
             updateState.value = UpdateState.Failed("Tidak bisa membuka installer sistem.")
         }
     }

@@ -183,4 +183,19 @@ class AppUpdateTest {
         assertTrue(AppUpdate.shouldPromptUpdate("v0.3.3", "v0.3.2", now + 1000, now))
         assertTrue(AppUpdate.shouldPromptUpdate("v0.3.2", null, 0L, now))
     }
+
+    @Test
+    fun updateApkCleanupOnStart() {
+        // Installed version or older: deleted (install finished/stale).
+        assertTrue(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-v0.3.3.apk", "0.3.3", null))
+        assertTrue(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-v0.3.2.apk", "0.3.3", null))
+        // Newer and unmarked: kept, may be ready to install.
+        assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-v0.3.4.apk", "0.3.3", null))
+        // Newer but marked pending before installer: deleted next start.
+        assertTrue(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-v0.3.4.apk", "0.3.3", "v0.3.4"))
+        // Other files are never touched.
+        assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("app-release.apk", "0.3.3", "v0.3.4"))
+        assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-abc.apk", "0.3.3", null))
+        assertEquals("v0.3.3", AppUpdate.updateFileVersion("lokana-update-v0.3.3.apk"))
+    }
 }

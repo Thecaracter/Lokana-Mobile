@@ -191,6 +191,35 @@ object AppUpdate {
     fun shouldPromptUpdate(tag: String, snoozedTag: String?, snoozeUntilMs: Long, nowMs: Long): Boolean =
         tag != snoozedTag || nowMs >= snoozeUntilMs
 
+    // --- Update APK cleanup (temporary file, never accumulates) ---
+
+    /** Version embedded in an update file name, or null for other files. */
+    fun updateFileVersion(fileName: String): String? {
+        if (!fileName.startsWith("lokana-update-") || !fileName.endsWith(".apk")) return null
+        val tag = fileName.removePrefix("lokana-update-").removeSuffix(".apk")
+        return if (SemVer.parse(tag) != null) tag else null
+    }
+
+    /**
+     * On app start an update APK is deleted when its version is the
+     * installed one or older (install finished, or a stale file), or
+     * when it was marked pending-cleanup before the installer was
+     * launched (installer done/cancelled by the next start). A newer
+     * file with no pending mark is kept: it may be ready to install.
+     */
+    fun shouldDeleteUpdateFileOnStart(
+        fileName: String,
+        installedVersion: String,
+        pendingTag: String?,
+    ): Boolean {
+        val version = updateFileVersion(fileName) ?: return false
+        if (pendingTag != null && version == pendingTag.removePrefix("v").removePrefix("V")) return true
+        if (pendingTag != null && version == pendingTag) return true
+        val file = SemVer.parse(version) ?: return false
+        val installed = SemVer.parse(installedVersion) ?: return false
+        return file <= installed
+    }
+
     /** Auto-check is due when enabled and the last check is 6h+ old (or never). */
     fun shouldAutoCheck(autoEnabled: Boolean, lastCheckMs: Long, nowMs: Long): Boolean {
         if (!autoEnabled) return false
