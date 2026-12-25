@@ -88,7 +88,7 @@ Baca sebelum mengubah tool, memori, atau Telegram.
 ## PIN lock
 
 - Tool tidak jalan saat terkunci (`AgentEngine` mengecek
-  `SodiumApplication.agentUnlocked`; flag in-memory, reset saat
+  `LokanaApplication.agentUnlocked`; flag in-memory, reset saat
   proses mati). Diatur saat PIN di-set/dibuka/dihapus.
 - PIN tetap SHA-256 + salt; **tidak ada pemulihan** kalau lupa.
 
@@ -103,7 +103,7 @@ Baca sebelum mengubah tool, memori, atau Telegram.
 - Aturan efektif: **global ON DAN per-service opt-in** (default
   off) DAN URL YouTube. Hanya di layanan YouTube.
 - Update: `adblock/manifest.json` dari repo ini
-  (`Thecaracter/Sodium-Android` raw); unduh hanya bila versi
+  (`Thecaracter/Lokana-Mobile` raw); unduh hanya bila versi
   lebih baru.
 - **Best-effort**: YouTube sering mengubah DOM iklannya; tidak
   semua iklan terblokir. Jangan klaim sebaliknya.

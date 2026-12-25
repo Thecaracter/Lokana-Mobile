@@ -8,6 +8,6 @@
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name for the Javascript interface
 # class:
-#-keepclassmembers class id.sodium.android.webview.SodiumJsBridge {
+#-keepclassmembers class id.lokana.mobile.webview.LokanaJsBridge {
 #   public *;
 #}

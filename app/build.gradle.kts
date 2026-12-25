@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "id.sodium.android"
+    namespace = "id.lokana.mobile"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.sodium.android"
+        applicationId = "id.lokana.mobile"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {

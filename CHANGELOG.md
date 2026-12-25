@@ -1,4 +1,4 @@
-# Changelog — Sodium-Android
+# Changelog — Lokana-Mobile
 
 All notable changes to this project are documented here. The format is
 inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
@@ -59,7 +59,7 @@ inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Unduh & pasang:** unduhan memakai DownloadManager (tampil
   progres + notifikasi, bisa dibatalkan), lalu file diverifikasi
   sebelum dipasang — ukuran harus cocok dengan asset di API dan
-  nama paket APK harus `id.sodium.android`. Pemasangan dibuka
+  nama paket APK harus `id.lokana.mobile`. Pemasangan dibuka
   lewat FileProvider + installer sistem; **tidak pernah diam-diam**,
   Android selalu meminta konfirmasi Anda di layar installer.
   Update menimpa aplikasi yang ada — **tanpa uninstall, tanpa
@@ -193,7 +193,7 @@ inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Topbar 44px** (chrome, border bawah): reload layanan aktif, nama
   layanan aktif, kontrol zoom (− 100% +), Mode Senyap, Inbox, Unduhan,
   Cek update, dan nomor versi. Semua tombol berfungsi nyata.
-- **Welcome screen** seperti desktop (tile Na kuning, "Sodium",
+- **Welcome screen** seperti desktop (tile Na kuning, "Lokana",
   tagline, 3 kartu fitur dengan teks yang sama).
 - **Behaviour change:** app tidak lagi otomatis membuka WhatsApp saat
   pertama dibuka. Layanan terakhir dipakai dipulihkan hanya setelah

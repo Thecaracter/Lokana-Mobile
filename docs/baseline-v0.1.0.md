@@ -1,7 +1,7 @@
-# Baseline v0.1.0 — Sodium-Android
+# Baseline v0.1.0 — Lokana-Mobile
 
 Recorded for the v0.2.0 plan (Fase 0). Source: audit of the live repo
-`Thecaracter/Sodium-Android` at head `0de7ecc`, prerelease v0.1.0
+`Thecaracter/Lokana-Mobile` at head `0de7ecc`, prerelease v0.1.0
 (published 2026-12-04 16:44 WIB, release id 468952534).
 
 ## Known baseline (measured / verified from the repo)
