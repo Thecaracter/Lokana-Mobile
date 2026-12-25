@@ -164,7 +164,13 @@ object AppUpdater {
             if (!actual.equals(expectedHash, ignoreCase = true)) return false
         }
         val pm = context.packageManager
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val useSigningInfo = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        @Suppress("DEPRECATION")
+        val flags = if (useSigningInfo) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
         val info = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageArchiveInfo(
@@ -198,10 +204,17 @@ object AppUpdater {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(context.packageName, flags)
             }
-            val installedCerts = installed.signingInfo?.apkContentsSigners
-                ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
-            val archiveCerts = info.signingInfo?.apkContentsSigners
-                ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+            fun certHashes(packageInfo: android.content.pm.PackageInfo): Set<Int> =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    packageInfo.signingInfo?.apkContentsSigners
+                        ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageInfo.signatures
+                        ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+                }
+            val installedCerts = certHashes(installed)
+            val archiveCerts = certHashes(info)
             installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() &&
                 installedCerts.intersect(archiveCerts).isNotEmpty()
         } catch (_: Exception) {
