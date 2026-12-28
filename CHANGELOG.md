@@ -7,6 +7,13 @@ inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### v0.3.4 — update & optimasi (2026-12-28)
 
+- Kunci tanda tangan distabilkan: sebelumnya tiap build CI membuat
+  kunci debug baru (sertifikat v0.3.2, v0.3.3, dan build awal v0.3.4
+  semuanya berbeda), jadi update menimpa tidak pernah bisa. Sekarang
+  keystore debug yang sama direstore dari secret CI di kedua
+  workflow. Konsekuensi sekali ini: v0.3.4 harus dipasang sesudah
+  uninstall versi lama; update berikutnya menimpa langsung.
+
 - Toolchain/dependensi kohort aman compileSdk/targetSdk 35: Gradle
   8.7→8.14.3 (dengan SHA-256 distribusi), AGP 8.6.1→8.8.2, Kotlin
   2.1.20→2.5.0, Compose BOM 2024.09.00→2025.05.01, core-ktx

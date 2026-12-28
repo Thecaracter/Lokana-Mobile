@@ -26,6 +26,12 @@ jobs:
           java-version: "17"
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+      - name: Restore stable debug keystore (same signing key every build)
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
       - name: Make gradlew executable
         run: chmod +x gradlew
       - name: Run unit tests and build optimized APK (R8, debug-signed)

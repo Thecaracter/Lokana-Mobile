@@ -1,6 +1,8 @@
 # Lokana Mobile v0.3.4 — update & optimasi (APK uji)
 
-Belum diklaim fixed sebelum tes HP. Update menimpa aplikasi yang ada — tanpa uninstall, data dan login tetap. Installer sistem tetap meminta konfirmasi, tidak diam-diam.
+Belum diklaim fixed sebelum tes HP. Installer sistem tetap meminta konfirmasi, tidak diam-diam.
+
+**Penting, sekali ini saja:** versi lama (v0.3.3 ke bawah) ditandatangani kunci debug yang berganti tiap build CI, jadi Android menolak memasang v0.3.4 menimpa versi lama. Uninstall Lokana lama dulu, lalu pasang v0.3.4 — login layanan perlu masuk lagi sekali. Mulai v0.3.4 kunci tanda tangan stabil (disimpan sebagai secret CI), jadi update berikutnya menimpa langsung tanpa uninstall dan data/login tetap.
 
 ### Update lebih aman
 - Batal unduh sekarang benar-benar berhenti (sebelumnya bisa berubah jadi pesan "Unduhan hilang").
@@ -17,11 +19,11 @@ Belum diklaim fixed sebelum tes HP. Update menimpa aplikasi yang ada — tanpa u
 - Dependensi yang tidak dipakai dihapus, resource dibatasi id/en, file lisensi library tidak ikut APK.
 
 ### Diperbarui
-- Kotlin 2.5.0, AGP 8.8.2, Gradle 8.14.3, Compose BOM 2025.05.01, AndroidX kohort compileSdk 35. Target SDK tetap 35 dan kunci tanda tangan tetap sama, supaya update dari v0.3.3 menimpa langsung.
+- Kotlin 2.5.0, AGP 8.8.2, Gradle 8.14.3, Compose BOM 2025.05.01, AndroidX kohort compileSdk 35. Target SDK tetap 35. Kunci tanda tangan dibuat stabil mulai versi ini (sebelumnya berganti tiap build CI — itu sebabnya update menimpa versi lama tidak pernah bisa).
 - Sesi login tidak ikut cloud backup (`allowBackup=false`); WebView tidak bisa membuka file lokal.
 
 ### Tes HP
-1. Dari v0.3.3: buka Lokana, tunggu titik merah / ketuk Cek update, Update sekarang, Pasang update, konfirmasi di installer. Sesudahnya versi harus 0.3.4, layanan dan login tetap, tidak reload dari nol.
+1. Sekali ini: uninstall Lokana lama, pasang v0.3.4, login layanan lagi. (Update otomatis dari v0.3.3 akan menolak file ini karena sertifikat berbeda — itu pengaman yang benar, bukan error baru.)
 2. Ulangi alur batal: batal unduh (harus kembali tenang, bukan pesan gagal), dan batal di installer (kembali ke aplikasi, file update terhapus).
 3. Panel Muse: buka pertama kali (muncul "Membuka Muse…"), login, tutup, buka lagi — harus langsung tampil tanpa reload/login ulang.
 4. Pindah layanan bolak-balik, bottom bar tidak tertutup tombol navigasi sistem, keyboard tidak menutupi kolom ketik.
