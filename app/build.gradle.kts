@@ -35,6 +35,22 @@ android {
         }
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // CI restores the stable debug keystore (secret) to the
+            // project root so every build signs with the same key and
+            // updates install over the previous version. Local builds
+            // without that file keep the default ~/.android key.
+            val ciKeystore = rootProject.file("debug.keystore")
+            if (ciKeystore.exists()) {
+                storeFile = ciKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Optimized test build: R8 + resource shrinking, signed
