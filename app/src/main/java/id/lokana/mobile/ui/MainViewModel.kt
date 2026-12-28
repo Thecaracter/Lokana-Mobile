@@ -44,6 +44,8 @@ import id.lokana.mobile.webview.WebViewManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -123,6 +125,8 @@ sealed interface UpdateState {
     ) : UpdateState
     /** APK downloaded and verified — tap to open the system installer. */
     data class ReadyToInstall(val release: AppUpdate.ReleaseInfo) : UpdateState
+    /** User cancelled the download; nothing was installed. */
+    data class Cancelled(val release: AppUpdate.ReleaseInfo) : UpdateState
 }
 
 /** Agent settings as shown in Settings → Agent (secrets never leave this as plaintext). */
@@ -1173,15 +1177,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * update IS available — never nag when up to date, never force
      * an update, never download without the user tapping download.
      */
+    /** True while an update flow owns the state (check must not clobber it). */
+    private fun updateFlowBusy(): Boolean = when (updateState.value) {
+        UpdateState.Checking,
+        is UpdateState.Downloading,
+        is UpdateState.ReadyToInstall,
+        is UpdateState.NeedInstallPermission -> true
+        else -> false
+    }
+
     fun checkAppUpdate() {
-        if (updateState.value is UpdateState.Checking ||
-            updateState.value is UpdateState.Downloading
-        ) return
+        if (updateFlowBusy()) return
+        // Set synchronously so a double-tap cannot start two checks.
+        updateState.value = UpdateState.Checking
         viewModelScope.launch(Dispatchers.IO) { runUpdateCheck(silent = false) }
     }
 
     /** Automatic check on app start + every 6h while active (default ON). */
     fun maybeAutoCheckAppUpdate() {
+        if (updateFlowBusy()) return
         viewModelScope.launch {
             val enabled = try {
                 repository.autoUpdateEnabled.first()
@@ -1199,9 +1213,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun runUpdateCheck(silent: Boolean) {
+        val busy = when (updateState.value) {
+            is UpdateState.Downloading,
+            is UpdateState.ReadyToInstall,
+            is UpdateState.NeedInstallPermission -> true
+            else -> false
+        }
+        if (busy) return
         if (!silent) updateState.value = UpdateState.Checking
         val result = AppUpdater.check(currentVersion = BuildConfig.VERSION_NAME)
-        repository.setUpdateLastCheck(System.currentTimeMillis())
+        // Only a completed check (or a rate limit, which must be
+        // backed off) starts the 6-hour clock. A network failure at
+        // app start must not postpone the next auto-check by 6 hours.
+        if (result !is CheckResult.Failed) {
+            repository.setUpdateLastCheck(System.currentTimeMillis())
+        }
         updateState.value = when (result) {
             is CheckResult.Available -> {
                 val prompt = if (silent) {
@@ -1291,70 +1317,120 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is UpdateState.NeedInstallPermission -> state.release
             else -> return
         }
+        if (updateDownloadJob?.isActive == true) return
         if (!AppUpdater.canRequestInstalls(getApplication())) {
             updateState.value = UpdateState.NeedInstallPermission(release)
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        // Move to Downloading synchronously: a double-tap before the
+        // first poll must not enqueue a second download.
+        updateState.value = UpdateState.Downloading(
+            release = release,
+            progress = null,
+            downloadedBytes = 0L,
+            totalBytes = release.apkSize,
+        )
+        val generation = ++updateGeneration
+        updateDownloadJob = viewModelScope.launch(Dispatchers.IO) {
             val context: Context = getApplication()
             val downloadId = AppUpdater.enqueueDownload(context, release)
             if (downloadId == -1L) {
-                updateState.value = UpdateState.Failed(
-                    "Gagal memulai unduhan — periksa DownloadManager di perangkat ini.",
-                )
+                if (isActive) {
+                    updateState.value = UpdateState.Failed(
+                        "Gagal memulai unduhan — periksa DownloadManager di perangkat ini.",
+                    )
+                }
                 return@launch
             }
             updateDownloadId = downloadId
+            var lastBytes = -1L
+            var lastStatus = -1
             while (true) {
+                ensureActive()
+                if (generation != updateGeneration) return@launch
                 val progress = AppUpdater.queryDownload(context, downloadId)
                 if (progress == null) {
                     AppUpdater.deleteUpdateFile(context, release)
-                    updateState.value = UpdateState.Failed("Unduhan hilang — coba lagi.")
+                    if (isActive) {
+                        updateState.value = UpdateState.Failed("Koneksi terputus atau file tidak ditemukan. Belum ada yang dipasang.")
+                    }
                     return@launch
                 }
                 when (progress.status) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         val verified = AppUpdater.verifyDownload(context, release)
                         if (!verified) AppUpdater.deleteUpdateFile(context, release)
-                        updateState.value = if (verified) {
-                            UpdateState.ReadyToInstall(release)
-                        } else {
-                            UpdateState.Failed(
-                                "File update tidak lolos verifikasi (ukuran / paket tidak cocok) — tidak dipasang.",
-                            )
+                        if (isActive) {
+                            updateState.value = if (verified) {
+                                UpdateState.ReadyToInstall(release)
+                            } else {
+                                UpdateState.Failed(
+                                    "File update tidak cocok dengan versi resmi Lokana, jadi kami hentikan demi keamanan. Belum ada yang berubah di aplikasi Anda.",
+                                )
+                            }
                         }
                         return@launch
                     }
                     DownloadManager.STATUS_FAILED -> {
                         AppUpdater.deleteUpdateFile(context, release)
-                        updateState.value = UpdateState.Failed("Unduhan gagal — periksa koneksi internet.")
+                        if (isActive) {
+                            updateState.value = UpdateState.Failed(
+                                "Koneksi terputus atau file tidak ditemukan. Belum ada yang dipasang.",
+                            )
+                        }
                         return@launch
                     }
                     else -> {
-                        updateState.value = UpdateState.Downloading(
-                            release = release,
-                            progress = progress.fraction,
-                            downloadedBytes = progress.bytesSoFar,
-                            totalBytes = progress.bytesTotal,
-                        )
+                        // 1s poll (was 500ms) and only publish when
+                        // something actually changed.
+                        if (progress.bytesSoFar != lastBytes ||
+                            progress.status != lastStatus
+                        ) {
+                            lastBytes = progress.bytesSoFar
+                            lastStatus = progress.status
+                            updateState.value = UpdateState.Downloading(
+                                release = release,
+                                progress = progress.fraction,
+                                downloadedBytes = progress.bytesSoFar.coerceAtLeast(0L),
+                                totalBytes = progress.bytesTotal,
+                            )
+                        }
                     }
                 }
-                delay(500)
+                delay(1_000)
             }
         }
     }
 
     /** DownloadManager id of the in-progress update download (-1 = none). */
+    @Volatile
     private var updateDownloadId: Long = -1L
 
+    /** Polling job for the in-progress update download. */
+    private var updateDownloadJob: Job? = null
+
+    /**
+     * Bumped on every download start/cancel. A polling loop from an
+     * older generation must never write state again (cancel race).
+     */
+    @Volatile
+    private var updateGeneration: Int = 0
+
     /** True while the system installer screen is (was just) open. */
+    @Volatile
     private var installerLaunched: Boolean = false
+
+    /** True while re-verifying before the installer opens. */
+    @Volatile
+    private var installStarting: Boolean = false
 
     fun cancelUpdateDownload() {
         val downloading = updateState.value as? UpdateState.Downloading
-        if (downloading != null) {
-            AppUpdater.deleteUpdateFile(getApplication(), downloading.release)
-        }
+        // Stop the poller first so it cannot overwrite the cancelled
+        // state with a failure after the cancel.
+        updateGeneration++
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
         if (updateDownloadId != -1L) {
             try {
                 val manager = getApplication<Application>()
@@ -1365,26 +1441,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             updateDownloadId = -1L
         }
-        updateState.value = UpdateState.Idle
+        if (downloading != null) {
+            val release = downloading.release
+            viewModelScope.launch(Dispatchers.IO) {
+                AppUpdater.deleteUpdateFile(getApplication(), release)
+            }
+        }
+        updateState.value = if (downloading != null) {
+            UpdateState.Cancelled(downloading.release)
+        } else {
+            UpdateState.Idle
+        }
+    }
+
+    /** Dismiss the cancelled notice; the red dot stays (update still exists). */
+    fun dismissCancelledUpdate() {
+        val cancelled = updateState.value as? UpdateState.Cancelled ?: return
+        updateState.value = UpdateState.Available(cancelled.release, prompt = false)
     }
 
     /** Open the system installer for the verified APK (user confirms there). */
     fun startAppUpdateInstall() {
         val state = updateState.value as? UpdateState.ReadyToInstall ?: return
-        val intent = AppUpdater.installIntent(getApplication(), state.release)
-        if (intent == null) {
-            updateState.value = UpdateState.Failed("File update tidak ditemukan — unduh ulang.")
-            return
-        }
-        // Temporary APK: deleted on next start / on installer return.
-        AppUpdater.markPendingCleanup(getApplication(), state.release)
-        installerLaunched = true
-        try {
-            getApplication<Application>().startActivity(intent)
-        } catch (_: Exception) {
-            installerLaunched = false
-            AppUpdater.deleteUpdateFile(getApplication(), state.release)
-            updateState.value = UpdateState.Failed("Tidak bisa membuka installer sistem.")
+        if (installerLaunched || installStarting) return
+        installStarting = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val context: Context = getApplication()
+            // Re-verify immediately before handing the file to the
+            // installer: the file on disk must still be the exact
+            // verified APK, not something swapped in afterwards.
+            if (!AppUpdater.verifyDownload(context, state.release)) {
+                AppUpdater.deleteUpdateFile(context, state.release)
+                installStarting = false
+                updateState.value = UpdateState.Failed(
+                    "File update tidak cocok dengan versi resmi Lokana, jadi kami hentikan demi keamanan. Belum ada yang berubah di aplikasi Anda.",
+                )
+                return@launch
+            }
+            val intent = AppUpdater.installIntent(context, state.release)
+            if (intent == null) {
+                installStarting = false
+                updateState.value = UpdateState.Failed("File update tidak ditemukan — unduh ulang.")
+                return@launch
+            }
+            // Temporary APK: deleted on next start / on installer return.
+            AppUpdater.markPendingCleanup(context, state.release)
+            try {
+                installerLaunched = true
+                getApplication<Application>().startActivity(intent)
+                installStarting = false
+            } catch (_: Exception) {
+                installerLaunched = false
+                installStarting = false
+                AppUpdater.deleteUpdateFile(context, state.release)
+                updateState.value = UpdateState.Failed("Tidak bisa membuka installer sistem.")
+            }
         }
     }
 

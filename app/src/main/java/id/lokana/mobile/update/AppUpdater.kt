@@ -86,7 +86,10 @@ object AppUpdater {
 
     /** File name inside the app-private Downloads folder. */
     fun downloadFileName(release: AppUpdate.ReleaseInfo): String {
-        val safeTag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        // Build metadata ("+...") is dropped so the file name stays
+        // parseable by the cleanup rules.
+        val safeTag = release.tag.substringBefore("+")
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
         return "lokana-update-$safeTag.apk"
     }
 
@@ -108,21 +111,38 @@ object AppUpdater {
         try { pendingMarker(context).delete() } catch (_: Exception) { }
     }
 
-    /** Delete one update APK (cancel/failure/verification failure). */
-    fun deleteUpdateFile(context: Context, release: AppUpdate.ReleaseInfo) {
-        try { downloadFile(context, release).delete() } catch (_: Exception) { }
-        clearPendingCleanup(context)
+    /**
+     * Delete one update APK (cancel/failure/verification failure).
+     * The pending marker is cleared only when the file is really
+     * gone; if deletion fails the marker stays so the next start
+     * retries instead of keeping a stale APK forever.
+     */
+    fun deleteUpdateFile(context: Context, release: AppUpdate.ReleaseInfo): Boolean {
+        val file = downloadFile(context, release)
+        val gone = try {
+            !file.exists() || file.delete() || !file.exists()
+        } catch (_: Exception) {
+            !file.exists()
+        }
+        if (gone) clearPendingCleanup(context)
+        return gone
     }
 
     /** Delete every update APK so at most one ever exists. */
-    fun deleteAllUpdateFiles(context: Context) {
+    fun deleteAllUpdateFiles(context: Context): Boolean {
+        var allGone = true
         try {
             context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
                 ?.listFiles()
-                ?.filter { AppUpdate.updateFileVersion(it.name) != null }
-                ?.forEach { it.delete() }
-        } catch (_: Exception) { }
-        clearPendingCleanup(context)
+                ?.filter { AppUpdate.isUpdateFileName(it.name) }
+                ?.forEach { file ->
+                    if (!file.delete() && file.exists()) allGone = false
+                }
+        } catch (_: Exception) {
+            allGone = false
+        }
+        if (allGone) clearPendingCleanup(context)
+        return allGone
     }
 
     /**
@@ -136,6 +156,7 @@ object AppUpdater {
         val pending = try {
             pendingMarker(context).takeIf { it.exists() }?.readText()?.trim()
         } catch (_: Exception) { null }
+        var pendingGone = true
         try {
             context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
                 ?.listFiles()
@@ -144,9 +165,14 @@ object AppUpdater {
                         it.name, BuildConfig.VERSION_NAME, pending,
                     )
                 }
-                ?.forEach { it.delete() }
-        } catch (_: Exception) { }
-        if (pending != null) clearPendingCleanup(context)
+                ?.forEach { file ->
+                    if (!file.delete() && file.exists()) pendingGone = false
+                }
+        } catch (_: Exception) {
+            pendingGone = false
+        }
+        // Keep the marker when a delete failed: next start retries.
+        if (pending != null && pendingGone) clearPendingCleanup(context)
     }
 
     /** Enqueue the APK download; returns the DownloadManager id, or -1 on failure. */
@@ -198,10 +224,13 @@ object AppUpdater {
     fun verifyDownload(context: Context, release: AppUpdate.ReleaseInfo): Boolean {
         val file = downloadFile(context, release)
         if (!file.exists() || !file.isFile) return false
-        if (release.apkSize > 0 && file.length() != release.apkSize) return false
-        // SHA-256 digest from the GitHub API, when present.
-        val expectedHash = release.apkDigest.removePrefix("sha256:")
-        if (expectedHash.isNotBlank() && expectedHash != release.apkDigest) {
+        if (release.apkSize <= 0 || file.length() != release.apkSize) return false
+        // SHA-256 digest from the GitHub API. Present but unusable
+        // (wrong algorithm / malformed) fails closed; only a truly
+        // absent digest falls back to size+package+cert checks.
+        if (AppUpdate.hasUnusableDigest(release.apkDigest)) return false
+        val expectedHash = AppUpdate.expectedSha256(release.apkDigest)
+        if (expectedHash != null) {
             val actual = try {
                 val digest = MessageDigest.getInstance("SHA-256")
                 file.inputStream().use { input ->
@@ -216,7 +245,7 @@ object AppUpdater {
             } catch (_: Exception) {
                 return false
             }
-            if (!actual.equals(expectedHash, ignoreCase = true)) return false
+            if (actual != expectedHash) return false
         }
         val pm = context.packageManager
         val useSigningInfo = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -259,19 +288,24 @@ object AppUpdater {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(context.packageName, flags)
             }
-            fun certHashes(packageInfo: android.content.pm.PackageInfo): Set<Int> =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    packageInfo.signingInfo?.apkContentsSigners
-                        ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+            fun certHashes(packageInfo: android.content.pm.PackageInfo): Set<String> {
+                val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    packageInfo.signingInfo?.apkContentsSigners?.toList().orEmpty()
                 } else {
                     @Suppress("DEPRECATION")
-                    packageInfo.signatures
-                        ?.map { it.toByteArray().contentHashCode() }?.toSet().orEmpty()
+                    packageInfo.signatures?.toList().orEmpty()
                 }
+                return signers.map { signature ->
+                    MessageDigest.getInstance("SHA-256")
+                        .digest(signature.toByteArray())
+                        .joinToString("") { "%02x".format(it) }
+                }.toSet()
+            }
             val installedCerts = certHashes(installed)
             val archiveCerts = certHashes(info)
-            installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() &&
-                installedCerts.intersect(archiveCerts).isNotEmpty()
+            // Exact signer-set equality (same debug key), not merely
+            // one signer in common and never a 32-bit hashCode.
+            installedCerts.isNotEmpty() && installedCerts == archiveCerts
         } catch (_: Exception) {
             false
         }

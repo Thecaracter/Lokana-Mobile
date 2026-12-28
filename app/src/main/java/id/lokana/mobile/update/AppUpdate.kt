@@ -19,12 +19,15 @@ import id.lokana.mobile.agent.Json
 object AppUpdate {
 
     const val RELEASES_API_URL =
-        "https://api.github.com/repos/Thecaracter/Lokana-Mobile/releases"
+        "https://api.github.com/repos/Thecaracter/Lokana-Mobile/releases?per_page=10"
     const val RELEASES_PAGE_URL =
         "https://github.com/Thecaracter/Lokana-Mobile/releases"
     /** Preferred asset first; older releases shipped app-debug.apk. */
     val APK_ASSET_NAMES = listOf("app-release.apk", "app-debug.apk")
     const val APP_PACKAGE_NAME = "id.lokana.mobile"
+
+    /** Sanity cap: a Lokana update APK is ~2 MB; never fetch a huge file. */
+    const val MAX_APK_BYTES = 100L * 1024L * 1024L
 
     /** Automatic checks: on app start, then at most every 6 hours while active. */
     const val AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
@@ -83,8 +86,21 @@ object AppUpdate {
                 text = text.substringBefore("+") // build metadata
                 val core = text.substringBefore("-")
                 val pre = if ("-" in text) text.substringAfter("-") else null
-                if (pre != null && pre.isBlank()) return null
-                val segments = core.split(".").map { it.toIntOrNull() ?: return null }
+                if (pre != null) {
+                    // Identifiers: non-empty, [0-9A-Za-z-] only.
+                    val parts = pre.split(".")
+                    if (parts.any { part ->
+                            part.isEmpty() || part.any { ch ->
+                                !(ch.isLetterOrDigit() && ch.code < 128 || ch == '-')
+                            }
+                        }
+                    ) return null
+                }
+                val segmentTexts = core.split(".")
+                if (segmentTexts.any { it.isEmpty() || it.any { ch -> !ch.isDigit() } }) {
+                    return null
+                }
+                val segments = segmentTexts.map { it.toIntOrNull() ?: return null }
                 if (segments.isEmpty()) return null
                 return SemVer(segments, pre)
             }
@@ -129,7 +145,11 @@ object AppUpdate {
         val out = ArrayList<ReleaseInfo>()
         for (item in Json.arr(parsed)) {
             val obj = Json.obj(item)
+            // Drafts are never offered, even if a future authenticated
+            // call could see them. Prereleases stay included.
+            if (Json.bool(obj["draft"]) == true) continue
             val tag = Json.str(obj["tag_name"]) ?: continue
+            if (SemVer.parse(tag) == null) continue
             var apkUrl: String? = null
             var apkSize = 0L
             var apkDigest = ""
@@ -142,7 +162,10 @@ object AppUpdate {
                 apkDigest = Json.str(assetObj["digest"]) ?: ""
                 break
             }
-            if (apkUrl.isNullOrBlank()) continue
+            // Fail closed: only this repo's GitHub download URL with a
+            // real size may ever reach DownloadManager.
+            if (apkUrl.isNullOrBlank() || apkSize <= 0L || apkSize > MAX_APK_BYTES) continue
+            if (!isAllowedDownloadUrl(apkUrl)) continue
             out.add(
                 ReleaseInfo(
                     tag = tag,
@@ -187,15 +210,41 @@ object AppUpdate {
         }
     }
 
+    /**
+     * Expected SHA-256 hex from a GitHub asset digest, or null when
+     * there is no usable digest. A present-but-malformed or
+     * non-SHA-256 digest also returns null here; callers must treat
+     * "digest present but unusable" as verification failure, never
+     * as "no digest to check" (see [hasUnusableDigest]).
+     */
+    fun expectedSha256(digest: String): String? {
+        val trimmed = digest.trim()
+        if (!trimmed.startsWith("sha256:", ignoreCase = true)) return null
+        val hex = trimmed.substringAfter(":").trim()
+        if (hex.length != 64 || hex.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) {
+            return null
+        }
+        return hex.lowercase()
+    }
+
+    /** True when a digest was supplied but cannot be checked as SHA-256. */
+    fun hasUnusableDigest(digest: String): Boolean =
+        digest.isNotBlank() && expectedSha256(digest) == null
+
     /** Dialog prompt is due unless this exact tag was snoozed and the snooze is still running. */
     fun shouldPromptUpdate(tag: String, snoozedTag: String?, snoozeUntilMs: Long, nowMs: Long): Boolean =
         tag != snoozedTag || nowMs >= snoozeUntilMs
 
     // --- Update APK cleanup (temporary file, never accumulates) ---
 
+    /** True for our temporary update APK names (any version text). */
+    fun isUpdateFileName(fileName: String): Boolean =
+        fileName.startsWith("lokana-update-") && fileName.endsWith(".apk") &&
+            fileName.length > "lokana-update-.apk".length
+
     /** Version embedded in an update file name, or null for other files. */
     fun updateFileVersion(fileName: String): String? {
-        if (!fileName.startsWith("lokana-update-") || !fileName.endsWith(".apk")) return null
+        if (!isUpdateFileName(fileName)) return null
         val tag = fileName.removePrefix("lokana-update-").removeSuffix(".apk")
         return if (SemVer.parse(tag) != null) tag else null
     }
@@ -212,7 +261,11 @@ object AppUpdate {
         installedVersion: String,
         pendingTag: String?,
     ): Boolean {
-        val version = updateFileVersion(fileName) ?: return false
+        if (!isUpdateFileName(fileName)) return false
+        // A lokana-update-*.apk whose version cannot be parsed (e.g.
+        // a sanitised "+build" tag from an older build) can never be
+        // a ready-to-install update; it is stale temp and goes.
+        val version = updateFileVersion(fileName) ?: return true
         if (pendingTag != null && version == pendingTag.removePrefix("v").removePrefix("V")) return true
         if (pendingTag != null && version == pendingTag) return true
         val file = SemVer.parse(version) ?: return false

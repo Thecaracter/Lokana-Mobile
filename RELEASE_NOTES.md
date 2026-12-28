@@ -1,13 +1,27 @@
-# Lokana Mobile v0.3.3 — file update tidak menumpuk (APK uji)
+# Lokana Mobile v0.3.4 — update & optimasi (APK uji)
 
-APK update hanya file sementara di folder privat aplikasi, bukan folder Download umum, dan sekarang terhapus otomatis. Belum diklaim fixed sebelum tes HP.
+Belum diklaim fixed sebelum tes HP. Update menimpa aplikasi yang ada — tanpa uninstall, data dan login tetap. Installer sistem tetap meminta konfirmasi, tidak diam-diam.
 
-### Cleanup file update
-- Saat aplikasi dibuka, file APK update versi terpasang atau lebih lama dihapus otomatis (sesudah update selesai dan aplikasi dibuka lagi, file-nya hilang).
-- Batal unduh, unduhan gagal, atau verifikasi gagal: file update dihapus.
-- Batal di installer sistem: kembali ke aplikasi, file update dihapus.
-- Sebelum unduh update baru, file update lama dibersihkan; maksimum hanya satu file update.
-- File yang sedang diunduh atau installer sedang berjalan tidak dihapus di tengah jalan; ditandai pending cleanup dan dihapus pada start berikutnya.
+### Update lebih aman
+- Batal unduh sekarang benar-benar berhenti (sebelumnya bisa berubah jadi pesan "Unduhan hilang").
+- Ketuk "Update sekarang" dua kali tidak lagi mengunduh dua kali.
+- Cek update tidak lagi menimpa unduhan yang berjalan / file yang siap dipasang.
+- Gagal jaringan saat cek otomatis tidak lagi menunda cek berikutnya 6 jam.
+- Verifikasi lebih ketat: digest SHA-256 yang rusak/salah algoritma ditolak, sertifikat penanda tangan harus sama persis (SHA-256), dan file diverifikasi ulang tepat sebelum installer dibuka.
+- Cleanup: file APK sementara yang gagal dihapus dicoba lagi pada start berikutnya, termasuk file lama yang namanya tidak terparse. Maksimum tetap satu file update di folder privat.
 
-### Tes
-Update dari v0.3.2 ke v0.3.3 lewat auto-update, buka aplikasi sesudahnya, pastikan tidak ada file APK update tersisa dan storage tidak menumpuk. Data layanan dan login harus tetap ada.
+### Lebih ringan
+- Panel Muse dibuat saat pertama dibuka saja (sebelumnya WebView muse.ai dibuat dan dimuat tiap aplikasi dibuka). Sesudah pernah dibuka, panel tetap dipertahankan: tutup-buka tidak reload, login/chat tetap.
+- Perubahan pengaturan kecil tidak lagi memicu decode ulang semua data, injeksi ulang adblock, dan cek ulang layanan Telegram.
+- Polling unduhan update 1 detik (sebelumnya 0,5 detik); poller Telegram berhenti mengulang cepat saat terkunci/error (backoff sampai 60 detik).
+- Dependensi yang tidak dipakai dihapus, resource dibatasi id/en, file lisensi library tidak ikut APK.
+
+### Diperbarui
+- Kotlin 2.5.0, AGP 8.8.2, Gradle 8.14.3, Compose BOM 2025.05.01, AndroidX kohort compileSdk 35. Target SDK tetap 35 dan kunci tanda tangan tetap sama, supaya update dari v0.3.3 menimpa langsung.
+- Sesi login tidak ikut cloud backup (`allowBackup=false`); WebView tidak bisa membuka file lokal.
+
+### Tes HP
+1. Dari v0.3.3: buka Lokana, tunggu titik merah / ketuk Cek update, Update sekarang, Pasang update, konfirmasi di installer. Sesudahnya versi harus 0.3.4, layanan dan login tetap, tidak reload dari nol.
+2. Ulangi alur batal: batal unduh (harus kembali tenang, bukan pesan gagal), dan batal di installer (kembali ke aplikasi, file update terhapus).
+3. Panel Muse: buka pertama kali (muncul "Membuka Muse…"), login, tutup, buka lagi — harus langsung tampil tanpa reload/login ulang.
+4. Pindah layanan bolak-balik, bottom bar tidak tertutup tombol navigasi sistem, keyboard tidak menutupi kolom ketik.

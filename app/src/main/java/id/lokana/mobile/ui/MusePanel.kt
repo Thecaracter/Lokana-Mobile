@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,36 +66,52 @@ import id.lokana.mobile.ui.theme.LkText
 
 /**
  * Muse AI sheet (burger AI, like Lokana desktop): official muse.ai
- * in a WebView created once and retained in memory while the sheet is
- * closed — it is NOT composed at 1dp when closed (veto Ima: a parked
- * 1dp WebView can leak touch/focus/keyboard). Closing detaches and
+ * in a WebView created LAZILY on first open (v0.3.4 — before, this
+ * composable is always in the tree, so the WebView was created and
+ * muse.ai loaded on every cold start even if the panel was never
+ * opened) and then retained in memory while the sheet is closed.
+ * It is NOT composed at 1dp when closed (veto Ima: a parked 1dp
+ * WebView can leak touch/focus/keyboard). Closing detaches and
  * pauses it, flushes cookies, and removes it from composition fully;
- * reopening re-attaches the same instance, so login/chat survive.
- * Password is never read or stored by Lokana.
+ * reopening re-attaches the same instance, so login/chat survive
+ * without a reload. Password is never read or stored by Lokana.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MusePanel(visible: Boolean, onClose: () -> Unit, onOpenAgent: () -> Unit) {
     val context = LocalContext.current
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.setSupportMultipleWindows(false)
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            loadUrl("https://muse.ai/")
-        }
-    }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
         if (visible) {
-            webView.onResume()
+            if (webView == null) {
+                webView = WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.setSupportMultipleWindows(false)
+                    webViewClient = object : WebViewClient() {
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: WebResourceError?,
+                        ) {
+                            if (request?.isForMainFrame == true) loadFailed = true
+                        }
+
+                    }
+                    webChromeClient = WebChromeClient()
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    loadUrl("https://muse.ai/")
+                }
+            }
+            webView?.onResume()
         } else {
-            webView.clearFocus()
-            webView.onPause()
-            CookieManager.getInstance().flush()
+            webView?.clearFocus()
+            webView?.onPause()
+            if (webView != null) CookieManager.getInstance().flush()
         }
     }
     if (!visible) return
@@ -144,15 +162,55 @@ fun MusePanel(visible: Boolean, onClose: () -> Unit, onOpenAgent: () -> Unit) {
                     Icon(Icons.Default.Close, contentDescription = "Tutup panel Muse", tint = LkMuted)
                 }
             }
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize().background(LkBg),
-                onRelease = { view ->
-                    view.clearFocus()
-                    view.onPause()
-                    (view.parent as? android.view.ViewGroup)?.removeView(view)
-                },
-            )
+            val currentWebView = webView
+            if (currentWebView == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(LkBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Membuka Muse…", color = LkText, fontSize = 14.sp)
+                        Text(
+                            "Sebentar ya, menyiapkan panel untuk pertama kali.",
+                            color = LkMuted, fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            } else if (loadFailed) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(LkBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Muse belum bisa dibuka", color = LkText, fontSize = 14.sp)
+                        Text(
+                            "Periksa koneksi lalu coba lagi.",
+                            color = LkMuted, fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        )
+                        Row {
+                            TextButton(onClick = {
+                                loadFailed = false
+                                currentWebView.reload()
+                            }) { Text("Coba lagi", color = LkAccent) }
+                            TextButton(onClick = onClose) {
+                                Text("Tutup", color = LkText)
+                            }
+                        }
+                    }
+                }
+            } else {
+                AndroidView(
+                    factory = { currentWebView },
+                    modifier = Modifier.fillMaxSize().background(LkBg),
+                    onRelease = { view ->
+                        view.clearFocus()
+                        view.onPause()
+                        (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    },
+                )
+            }
         }
     }
 }

@@ -54,6 +54,15 @@ class TelegramPollerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /**
+     * Android 15 caps dataSync foreground services (6h per 24h).
+     * Stop cleanly when the system calls time instead of being
+     * killed; reopening the app restarts polling.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
         pollJob?.cancel()
         pollJob = null
@@ -83,7 +92,7 @@ class TelegramPollerService : Service() {
         return builder
             .setContentTitle("Lokana Agent aktif")
             .setContentText("Menunggu pesan Telegram")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .build()
     }
@@ -93,11 +102,13 @@ class TelegramPollerService : Service() {
         val engine = app.agentEngine
         val repository = app.settingsRepository
         var offset = repository.tgOffset.first()
+        var errorBackoffMs = 5_000L
         while (true) {
             val config = try {
                 engine.configSnapshot()
             } catch (_: Exception) {
-                delay(5_000)
+                delay(errorBackoffMs)
+                errorBackoffMs = (errorBackoffMs * 2).coerceAtMost(60_000L)
                 continue
             }
             if (!config.enabled || config.tgToken.isBlank()) {
@@ -108,7 +119,9 @@ class TelegramPollerService : Service() {
             val host = engine.toolHost
             if (host == null || host.isLocked()) {
                 // Fail closed: no host, or the app is PIN-locked.
-                delay(2_000)
+                // 15s, not 2s: re-reading the whole config 30x/min
+                // while locked only drains battery.
+                delay(15_000)
                 continue
             }
             val updates = try {
@@ -116,9 +129,13 @@ class TelegramPollerService : Service() {
                     TelegramApi.getUpdates(config.tgToken, offset)
                 }
             } catch (_: Exception) {
-                delay(5_000)
+                // Offline / Telegram error: back off instead of
+                // retrying every 5 seconds forever.
+                delay(errorBackoffMs)
+                errorBackoffMs = (errorBackoffMs * 2).coerceAtMost(60_000L)
                 continue
             }
+            errorBackoffMs = 5_000L
             for (update in updates) {
                 if (update.updateId >= offset) {
                     offset = update.updateId + 1

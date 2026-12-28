@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.print.PrintManager
@@ -185,10 +186,13 @@ class WebViewManager(context: Context) {
      * `TRIM_MEMORY_MODERATE`; the active WebView is never evicted.
      */
     fun onTrimMemory(level: Int) {
-        check(Looper.myLooper() == Looper.getMainLooper()) {
-            "WebViewManager.onTrimMemory must be called on the main thread"
-        }
         if (level < ComponentCallbacks2.TRIM_MEMORY_MODERATE) return
+        // Never crash under memory pressure if this arrives off the
+        // main thread: eviction is posted to main instead.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { onTrimMemory(level) }
+            return
+        }
         for (id in registry.evictCandidates(level, pinnedIds)) {
             remove(id)
         }
@@ -345,6 +349,10 @@ class WebViewManager(context: Context) {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
+                // Remote service pages only: no file:// or content://
+                // access from web content (no file chooser exists).
+                allowFileAccess = false
+                allowContentAccess = false
                 setSupportMultipleWindows(false)
                 userAgentString = DESKTOP_UA
                 cacheMode = WebSettings.LOAD_DEFAULT
@@ -396,14 +404,19 @@ class WebViewManager(context: Context) {
                     request: WebResourceRequest?,
                 ): Boolean {
                     val url = request?.url?.toString() ?: return false
-                    return if (UrlUtils.isExternalUrl(service.url, url)) {
+                    if (!UrlUtils.isExternalUrl(service.url, url)) return false
+                    // Only hand well-known schemes to other apps, and
+                    // never crash when nothing can handle the link.
+                    val scheme = request.url?.scheme?.lowercase()
+                    if (scheme !in EXTERNAL_SCHEMES) return true
+                    return try {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         appContext.startActivity(intent)
                         true
-                    } else {
-                        false
+                    } catch (_: Exception) {
+                        true
                     }
                 }
 
@@ -422,6 +435,9 @@ class WebViewManager(context: Context) {
     private fun nowMs(): Long = SystemClock.uptimeMillis()
 
     companion object {
+        private val EXTERNAL_SCHEMES =
+            setOf("http", "https", "tel", "mailto", "sms", "smsto", "geo", "market")
+
         const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 

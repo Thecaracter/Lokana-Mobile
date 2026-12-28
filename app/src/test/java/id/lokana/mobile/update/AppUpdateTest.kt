@@ -195,7 +195,66 @@ class AppUpdateTest {
         assertTrue(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-v0.3.4.apk", "0.3.3", "v0.3.4"))
         // Other files are never touched.
         assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("app-release.apk", "0.3.3", "v0.3.4"))
-        assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-abc.apk", "0.3.3", null))
+        assertFalse(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-.apk", "0.3.3", null))
+        // Our temp name but unparseable version (e.g. sanitised
+        // "+build" tag): stale temp, deleted so it cannot pile up.
+        assertTrue(AppUpdate.shouldDeleteUpdateFileOnStart("lokana-update-abc.apk", "0.3.3", null))
+        assertTrue(
+            AppUpdate.shouldDeleteUpdateFileOnStart(
+                "lokana-update-v0.3.4_build.apk", "0.3.3", null,
+            ),
+        )
         assertEquals("v0.3.3", AppUpdate.updateFileVersion("lokana-update-v0.3.3.apk"))
+    }
+
+    @Test
+    fun semverRejectsMalformed() {
+        assertNull(AppUpdate.SemVer.parse("0..1"))
+        assertNull(AppUpdate.SemVer.parse("0.1."))
+        assertNull(AppUpdate.SemVer.parse("-1.0.0"))
+        assertNull(AppUpdate.SemVer.parse("0.1.0-alpha..1"))
+        assertNull(AppUpdate.SemVer.parse("0.1.0-alpha_1"))
+        assertNull(AppUpdate.SemVer.parse("0.1.0-"))
+        assertTrue(AppUpdate.isNewer("0.1.0-alpha-1", "0.1.0-alpha"))
+    }
+
+    @Test
+    fun parseReleasesSkipsDraftForeignUrlAndZeroSize() {
+        val json = """
+            [
+              {"tag_name":"v0.9.0","draft":true,"prerelease":true,
+               "assets":[{"name":"app-release.apk",
+                 "browser_download_url":"https://github.com/Thecaracter/Lokana-Mobile/releases/download/v0.9.0/app-release.apk",
+                 "size":100}]},
+              {"tag_name":"v0.8.0","prerelease":true,
+               "assets":[{"name":"app-release.apk",
+                 "browser_download_url":"https://example.com/app-release.apk",
+                 "size":100}]},
+              {"tag_name":"v0.7.0","prerelease":true,
+               "assets":[{"name":"app-release.apk",
+                 "browser_download_url":"https://github.com/Thecaracter/Lokana-Mobile/releases/download/v0.7.0/app-release.apk",
+                 "size":0}]},
+              {"tag_name":"v0.3.4","prerelease":true,
+               "assets":[{"name":"app-release.apk",
+                 "browser_download_url":"https://github.com/Thecaracter/Lokana-Mobile/releases/download/v0.3.4/app-release.apk",
+                 "size":1700000}]}
+            ]
+        """.trimIndent()
+        assertEquals(listOf("v0.3.4"), AppUpdate.parseReleases(json).map { it.tag })
+        assertEquals("v0.3.4", AppUpdate.latestRelease(json)?.tag)
+    }
+
+    @Test
+    fun digestParsingFailsClosed() {
+        val hex = "a".repeat(64)
+        assertEquals(hex, AppUpdate.expectedSha256("sha256:$hex"))
+        assertEquals(hex, AppUpdate.expectedSha256("SHA256:${hex.uppercase()}"))
+        assertFalse(AppUpdate.hasUnusableDigest(""))
+        assertFalse(AppUpdate.hasUnusableDigest("sha256:$hex"))
+        // Present but unusable: must fail verification, not skip it.
+        assertTrue(AppUpdate.hasUnusableDigest("sha512:$hex"))
+        assertTrue(AppUpdate.hasUnusableDigest("sha256:xyz"))
+        assertTrue(AppUpdate.hasUnusableDigest("sha256:${"a".repeat(63)}"))
+        assertNull(AppUpdate.expectedSha256(""))
     }
 }

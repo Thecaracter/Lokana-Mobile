@@ -648,14 +648,15 @@ fun SettingsScreen(
                         "Belum pernah diperiksa di perangkat ini."
                     }
                     UpdateState.Checking -> "Memeriksa update…"
-                    is UpdateState.UpToDate -> "Lokana-Mobile sudah versi terbaru (v${s.latestVersion})."
-                    is UpdateState.Available -> "Update tersedia: v${s.release.displayVersion} " +
-                        "(${releaseDateText(s.release.publishedAt)})."
-                    is UpdateState.Failed -> s.message
-                    is UpdateState.NeedInstallPermission -> "Izin \"Instal aplikasi tak dikenal\" belum diberikan — buka pengaturan untuk mengaktifkannya."
+                    is UpdateState.UpToDate -> "Anda memakai versi terbaru"
+                    is UpdateState.Available -> "Update versi ${s.release.displayVersion} tersedia"
+
+                    is UpdateState.Failed -> "Belum bisa memeriksa. Periksa koneksi lalu coba lagi."
+                    is UpdateState.NeedInstallPermission -> "Izinkan pemasangan update dari aplikasi ini."
                     is UpdateState.Downloading -> "Mengunduh v${s.release.displayVersion}… " +
                         (s.progress?.let { "${(it * 100).toInt()}%" } ?: "")
                     is UpdateState.ReadyToInstall -> "Update v${s.release.displayVersion} siap dipasang."
+                    is UpdateState.Cancelled -> "Unduhan dibatalkan. Belum ada yang dipasang."
                 }
                 Text(statusText, color = LkMuted, fontSize = 12.sp)
             }
@@ -709,8 +710,8 @@ fun SettingsScreen(
             }
             item {
                 Text(
-                    "Update menimpa aplikasi yang ada — tanpa uninstall dan tanpa menghapus data, jadi login dan layanan Anda tetap aman. " +
-                        "Pemasangan selalu meminta konfirmasi Anda di installer sistem.",
+                    "Update menimpa aplikasi yang ada, tanpa uninstall. " +
+                        "Pemasangan selalu meminta konfirmasi Anda di layar pemasangan Android.",
                     color = LkMuted,
                     fontSize = 12.sp,
                 )

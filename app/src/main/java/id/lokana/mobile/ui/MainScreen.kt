@@ -85,7 +85,8 @@ fun MainScreen(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateAvailable = updateState is UpdateState.Available ||
         updateState is UpdateState.ReadyToInstall ||
-        updateState is UpdateState.Downloading
+        updateState is UpdateState.Downloading ||
+        updateState is UpdateState.Cancelled
 
     LaunchedEffect(
         uiState.notificationsEnabled,
@@ -282,7 +283,8 @@ fun MainScreen(
             },
         )
     }
-    // Always composed so the Muse WebView/session survives close.
+    // Always composed; the Muse WebView itself is created lazily
+    // on first open and then retained so the session survives close.
     MusePanel(
         visible = showMuse,
         onClose = { showMuse = false },
@@ -312,6 +314,8 @@ fun MainScreen(
                 } else if (updateState is UpdateState.Available) {
                     // "Nanti": snooze the dialog 24h, red dot stays.
                     viewModel.snoozeUpdate()
+                } else if (updateState is UpdateState.Cancelled) {
+                    viewModel.dismissCancelledUpdate()
                 }
             },
         )

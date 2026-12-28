@@ -56,7 +56,18 @@ fun UpdateDialog(
                 .border(1.dp, LkBorderStrong, RoundedCornerShape(16.dp))
                 .padding(20.dp),
         ) {
-            Text("Update Lokana Mobile", color = LkText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                when (state) {
+                    is UpdateState.Available -> "Update Lokana tersedia"
+                    is UpdateState.Downloading -> "Mengunduh update"
+                    is UpdateState.Cancelled -> "Unduhan dibatalkan"
+                    is UpdateState.ReadyToInstall -> "Update siap dipasang"
+                    is UpdateState.NeedInstallPermission -> "Izinkan pemasangan update"
+                    is UpdateState.Failed -> "Update belum selesai"
+                    else -> "Update Lokana Mobile"
+                },
+                color = LkText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+            )
             Text(
                 "Versi terpasang: v$currentVersion",
                 color = LkMuted,
@@ -80,7 +91,8 @@ fun UpdateDialog(
                 is UpdateState.Available -> {
                     val release = state.release
                     Text(
-                        "Update tersedia: v${release.displayVersion}",
+                        "Versi ${release.displayVersion} siap diunduh " +
+                            "(${formatBytes(release.apkSize)}). Pasang sekarang atau nanti?",
                         color = LkText,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -107,7 +119,8 @@ fun UpdateDialog(
                         )
                     }
                     Text(
-                        "Data dan login Anda tetap aman — update ini menimpa aplikasi yang ada, tanpa uninstall dan tanpa menghapus data. Android akan meminta izin dan konfirmasi install, tidak bisa diam-diam.",
+                        "Update menimpa aplikasi yang ada, tanpa uninstall. " +
+                            "Android akan meminta konfirmasi pemasangan, tidak bisa diam-diam.",
                         color = LkMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 8.dp),
@@ -118,8 +131,8 @@ fun UpdateDialog(
                 }
                 is UpdateState.NeedInstallPermission -> {
                     Text(
-                        "Untuk memasang update, Android meminta izin \"Instal aplikasi tak dikenal\" untuk Lokana. " +
-                            "Buka pengaturan, aktifkan izinnya, lalu kembali ke Lokana Mobile, unduhan lanjut otomatis.",
+                        "Android meminta izin agar Lokana bisa memasang update dari aplikasi ini. " +
+                            "Aktifkan 'Izinkan dari sumber ini', lalu kembali ke Lokana.",
                         color = LkText,
                         fontSize = 13.sp,
                     )
@@ -127,7 +140,8 @@ fun UpdateDialog(
                 is UpdateState.Downloading -> {
                     val release = state.release
                     Text(
-                        "Mengunduh v${release.displayVersion}…",
+                        "Mengunduh v${release.displayVersion}. " +
+                            "Jangan tutup aplikasi sampai selesai. Unduhan bisa dibatalkan.",
                         color = LkText,
                         fontSize = 13.sp,
                     )
@@ -153,10 +167,17 @@ fun UpdateDialog(
                         )
                     }
                 }
+                is UpdateState.Cancelled -> {
+                    Text(
+                        "Belum ada yang dipasang. Anda bisa mencoba lagi kapan saja.",
+                        color = LkText,
+                        fontSize = 13.sp,
+                    )
+                }
                 is UpdateState.ReadyToInstall -> {
                     Text(
-                        "Update v${state.release.displayVersion} sudah terunduh dan terverifikasi. " +
-                            "Ketuk \"Pasang update\" — installer sistem akan meminta konfirmasi Anda.",
+                        "Ketuk Pasang, lalu setujui di layar pemasangan Android. " +
+                            "Aplikasi akan tertutup sebentar.",
                         color = LkText,
                         fontSize = 13.sp,
                     )
@@ -179,15 +200,19 @@ fun UpdateDialog(
                     is UpdateState.NeedInstallPermission -> {
                         PrimaryButton("Buka pengaturan", onClick = onOpenInstallSettings)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = onDismiss) { Text("Nanti", color = LkText) }
+                        TextButton(onClick = onDismiss) { Text("Batal", color = LkText) }
+                    }
+                    is UpdateState.Cancelled -> {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = onDismiss) { Text("Tutup", color = LkAccent) }
                     }
                     is UpdateState.Downloading -> {
-                        TextButton(onClick = onCancelDownload) { Text("Batalkan", color = LkText) }
+                        TextButton(onClick = onCancelDownload) { Text("Batal", color = LkText) }
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = onDismiss) { Text("Tutup", color = LkAccent) }
                     }
                     is UpdateState.ReadyToInstall -> {
-                        PrimaryButton("Pasang update", onClick = onInstall)
+                        PrimaryButton("Pasang", onClick = onInstall)
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = onDismiss) { Text("Nanti", color = LkText) }
                     }

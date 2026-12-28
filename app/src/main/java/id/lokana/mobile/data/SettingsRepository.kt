@@ -21,6 +21,7 @@ import id.lokana.mobile.model.ServiceJson
 import id.lokana.mobile.model.Services
 import id.lokana.mobile.webview.Adblock
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -38,6 +39,12 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
  * takes over. A corrupt/empty JSON re-seeds the 5 defaults.
  */
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+
+    // Every flow below ends in distinctUntilChanged(): DataStore
+    // emits the whole Preferences on any edit, and without it an
+    // unrelated write (download progress, Telegram offset, ...)
+    // re-decoded the services/downloads JSON, re-injected the
+    // adblock script and re-checked the Telegram service.
 
     private object PreferencesKeys {
         val enabledServiceIds = stringSetPreferencesKey("enabled_service_ids")
@@ -115,7 +122,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             // adds his own via the picker; Welcome shows instead.
             emptyList()
         }
-    }
+    }.distinctUntilChanged()
 
     /**
      * True when this DataStore was written by v0.1.0 (which never wrote
@@ -130,67 +137,67 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val onboardingCompleted: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.onboardingCompleted] ?: false
-    }
+    }.distinctUntilChanged()
 
     /** Legacy v0.1.0 enabled set — only used to seed [services] above. */
     val enabledServiceIds: Flow<Set<String>> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.enabledServiceIds]
             ?: Services.defaults.map { it.id }.toSet()
-    }
+    }.distinctUntilChanged()
 
     val notificationsEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.notificationsEnabled] ?: true
-    }
+    }.distinctUntilChanged()
 
     val lastServiceId: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.lastServiceId]
-    }
+    }.distinctUntilChanged()
 
     val notificationPermissionAsked: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.notificationPermissionAsked] ?: false
-    }
+    }.distinctUntilChanged()
 
     /** Desktop `sodium.showNames` — service name under the rail icon. Default off. */
     val showNames: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.showNames] ?: false
-    }
+    }.distinctUntilChanged()
 
     /** Desktop `sodium.iconSize` — 48 (normal) or 36 (small). Default 48. */
     val iconSizePx: Flow<Int> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.iconSizePx] ?: 48
-    }
+    }.distinctUntilChanged()
 
     /** Mute deadline epoch-ms (0 = off, Long.MAX_VALUE = until turned off). */
     val muteUntilMs: Flow<Long> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.muteUntilMs] ?: 0L
-    }
+    }.distinctUntilChanged()
 
     val pinSalt: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.pinSalt]
-    }
+    }.distinctUntilChanged()
 
     val pinHash: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.pinHash]
-    }
+    }.distinctUntilChanged()
 
     val downloads: Flow<List<DownloadRecord>> = dataStore.data.map { preferences ->
         DownloadJson.decode(preferences[PreferencesKeys.downloadsJson])
-    }
+    }.distinctUntilChanged()
 
     /** "Periksa update otomatis" — default ON. */
     val autoUpdateEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.autoUpdateEnabled] ?: true
-    }
+    }.distinctUntilChanged()
 
     /** Epoch-ms of the last update check (manual or automatic). */
     val updateLastCheck: Flow<Long> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.updateLastCheck] ?: 0L
-    }
+    }.distinctUntilChanged()
 
     /** "Hapus unduhan otomatis setelah dibuka" — default ON. */
     val autoDeleteDownloads: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.autoDeleteDownloads] ?: true
-    }
+    }.distinctUntilChanged()
 
     suspend fun setAutoDeleteDownloads(enabled: Boolean) {
         dataStore.edit { preferences ->
@@ -213,11 +220,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /** Tag the user dismissed with "Nanti" (dialog snooze, red dot stays). */
     val updateSnoozedTag: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.updateSnoozedTag]
-    }
+    }.distinctUntilChanged()
 
     val updateSnoozeUntil: Flow<Long> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.updateSnoozeUntil] ?: 0L
-    }
+    }.distinctUntilChanged()
 
     suspend fun setUpdateSnooze(tag: String, untilMs: Long) {
         dataStore.edit { preferences ->
@@ -229,20 +236,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /** Global Adblock switch — default ON, like desktop. */
     val adblockEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.adblockEnabled] ?: true
-    }
+    }.distinctUntilChanged()
 
     /** Downloaded adblock script (empty = use the bundled v1.1.0). */
     val adblockScript: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.adblockScript] ?: ""
-    }
+    }.distinctUntilChanged()
 
     val adblockVersion: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.adblockVersion] ?: Adblock.VERSION
-    }
+    }.distinctUntilChanged()
 
     val adblockLastCheck: Flow<Long> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.adblockLastCheck] ?: 0L
-    }
+    }.distinctUntilChanged()
 
     suspend fun saveServices(services: List<Service>) {
         dataStore.edit { preferences ->
@@ -351,42 +358,42 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val agentEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentEnabled] ?: false
-    }
+    }.distinctUntilChanged()
 
     val agentApiBase: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentApiBase] ?: ""
-    }
+    }.distinctUntilChanged()
 
     /** Encrypted LLM API key (empty = not set). Never log this value. */
     val agentApiKeyEnc: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentApiKeyEnc] ?: ""
-    }
+    }.distinctUntilChanged()
 
     val agentModel: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentModel] ?: ""
-    }
+    }.distinctUntilChanged()
 
     /** Encrypted Telegram bot token (empty = not set). Never log this value. */
     val agentTgTokenEnc: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentTgTokenEnc] ?: ""
-    }
+    }.distinctUntilChanged()
 
     /** Owner chat id bound on first /start ("" = not bound yet). */
     val agentTgChatId: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentTgChatId] ?: ""
-    }
+    }.distinctUntilChanged()
 
     val agentMemories: Flow<List<MemoryEntry>> = dataStore.data.map { preferences ->
         AgentMemory.decode(preferences[PreferencesKeys.agentMemoriesJson])
-    }
+    }.distinctUntilChanged()
 
     val agentHistoryJson: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.agentHistoryJson] ?: ""
-    }
+    }.distinctUntilChanged()
 
     val tgOffset: Flow<Long> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.tgOffset] ?: 0L
-    }
+    }.distinctUntilChanged()
 
     suspend fun setAgentEnabled(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[PreferencesKeys.agentEnabled] = enabled }

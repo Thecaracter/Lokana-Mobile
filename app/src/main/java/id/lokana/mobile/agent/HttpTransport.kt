@@ -1,7 +1,5 @@
 package id.lokana.mobile.agent
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -32,12 +30,10 @@ object HttpTransport {
             setRequestProperty("Content-Type", "application/json")
             for ((k, v) in headers) setRequestProperty(k, v)
         }
-        return try {
-            connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
-        }
+        connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+        // No disconnect(): the body is read in full, so the socket
+        // returns to the keep-alive pool for the next request.
+        return readResponse(connection)
     }
 
     fun get(url: String, headers: Map<String, String>, timeoutMs: Int = 30_000): String {
@@ -47,18 +43,29 @@ object HttpTransport {
             readTimeout = timeoutMs
             for ((k, v) in headers) setRequestProperty(k, v)
         }
-        return try {
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
-        }
+        return readResponse(connection)
     }
+
+    /** Hard cap so a hostile/broken endpoint cannot OOM the app. */
+    private const val MAX_BODY_BYTES = 10 * 1024 * 1024
 
     private fun readResponse(connection: HttpURLConnection): String {
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.let {
-            BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).use { reader -> reader.readText() }
+        val body = stream?.use { input ->
+            val buffer = ByteArray(16 * 1024)
+            val out = java.io.ByteArrayOutputStream()
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                if (out.size() + read > MAX_BODY_BYTES) {
+                    // Abort the transfer; do not keep this socket.
+                    connection.disconnect()
+                    throw java.io.IOException("Respons terlalu besar (>10 MB)")
+                }
+                out.write(buffer, 0, read)
+            }
+            out.toString(StandardCharsets.UTF_8.name())
         } ?: ""
         if (status !in 200..299) throw HttpException(status, body.take(300))
         return body
@@ -82,8 +89,7 @@ object HttpTransport {
             doOutput = true
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         }
-        return try {
-            connection.outputStream.use { out ->
+        connection.outputStream.use { out ->
                 fun partHeaders(name: String, filename: String? = null, type: String? = null) {
                     out.write("--$boundary\r\n".toByteArray(StandardCharsets.UTF_8))
                     val disposition = if (filename != null) {
@@ -104,10 +110,7 @@ object HttpTransport {
                 out.write(fileBytes)
                 out.write("\r\n".toByteArray(StandardCharsets.UTF_8))
                 out.write("--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
-            }
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
         }
+        return readResponse(connection)
     }
 }

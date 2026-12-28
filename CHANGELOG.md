@@ -5,6 +5,31 @@ inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### v0.3.4 — update & optimasi (2026-12-28)
+
+- Toolchain/dependensi kohort aman compileSdk/targetSdk 35: Gradle
+  8.7→8.14.3 (dengan SHA-256 distribusi), AGP 8.6.1→8.8.2, Kotlin
+  2.1.20→2.5.0, Compose BOM 2024.09.00→2025.05.01, core-ktx
+  1.13.1→1.15.0, activity-compose 1.9.2→1.10.1, lifecycle
+  2.8.5→2.9.4, navigation-compose 2.8.0→2.9.8, datastore
+  1.1.1→1.1.7; `material3-adaptive-navigation-suite` dihapus
+  (tidak dipakai). AGP 9 / targetSdk 36-37 sengaja belum diambil
+  sebelum tes HP. Action CI naik ke major Node 24.
+- Auto-update: cancel unduhan menghentikan poller (tidak lagi
+  ditimpa pesan gagal), guard double-tap dan guard cek saat
+  unduhan/siap-install, jam 6 jam hanya mulai sesudah cek selesai,
+  digest tak terpakai gagal tertutup, sertifikat dibandingkan
+  SHA-256 set-persis, verifikasi ulang sebelum installer, marker
+  cleanup dipertahankan bila hapus gagal, file temp tak terparse
+  ikut dibersihkan, rilis draft/URL asing/ukuran 0 dilewati.
+- Optimasi: WebView Muse lazy saat pertama dibuka lalu retain,
+  `distinctUntilChanged` di semua flow DataStore, polling unduhan
+  500ms→1s dengan dedupe, poller Telegram backoff (terkunci 15s,
+  error sampai 60s), `resConfigs` id/en, exclude lisensi META-INF.
+- Keamanan: `allowBackup=false`, WebView `allowFileAccess`/
+  `allowContentAccess=false`, skema eksternal dibatasi dan tidak
+  crash bila tak ada handler, body HTTP dibatasi 10 MB.
+
 ### Unduhan di dalam app — narik langsung dari link (2026-12-06)
 
 - **Unduhan layanan tidak lagi lewat DownloadManager / folder

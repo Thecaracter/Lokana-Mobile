@@ -9,28 +9,28 @@
 - **Unread badges** on the bottom navigation / navigation rail, parsed from page titles (same `(n)` rule as Sodium desktop, capped at 999).
 - **OS notifications** when an unread count rises while the app is in the background. Tap a notification to open that service. Count-only content, no message text.
 - **Settings**: enable/disable services, notification toggle, about.
-- **Adaptive UI**: navigation bar on phones, navigation rail on tablets (Material 3 adaptive NavigationSuite).
+- **Adaptive UI**: bottom bar on phones, navigation rail on wide screens.
 - **Edge-to-edge** UI.
 
 ## Tech
 
-- Kotlin 2.1.20, AGP 8.6.1, Gradle 8.7, compileSdk/targetSdk 35, minSdk 24
-- Jetpack Compose (BOM 2024.09.00) + Material 3, Navigation Compose, DataStore Preferences
+- Kotlin 2.5.0, AGP 8.8.2, Gradle 8.14.3, compileSdk/targetSdk 35, minSdk 24
+- Jetpack Compose (BOM 2025.05.01) + Material 3, Navigation Compose, DataStore Preferences
 - MVVM, single Activity, single module (deliberate MVP choice — see below)
-- 26 local unit tests (JUnit4, pure JVM, no Android imports)
+- 126 local unit tests (JUnit4)
 
 ## Build
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk (R8, debug-signed)
 ```
 
 Or download the APK from the [latest release](https://github.com/Thecaracter/Lokana-Mobile/releases) / CI artifact.
 
 ## Install
 
-1. Download `app-debug.apk` from the release (or the `lokana-mobile-debug` CI artifact).
+1. Download `app-release.apk` from the release (or the `lokana-mobile-release` CI artifact).
 2. On the phone: allow install from unknown sources when asked, then open the APK.
 3. Log in to each service once — sessions are kept by the WebView cookie store.
 

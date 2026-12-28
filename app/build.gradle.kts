@@ -12,8 +12,27 @@ android {
         applicationId = "id.lokana.mobile"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3"
+        versionCode = 7
+        versionName = "0.3.4"
+    }
+
+    androidResources {
+        // UI text is Indonesian with English library fallbacks; every
+        // other locale's library strings only bloat resources.arsc.
+        localeFilters += listOf("id", "en")
+    }
+
+    packaging {
+        resources {
+            // Library licence/version marker files are not read at
+            // runtime; keep them out of the APK.
+            excludes += setOf(
+                "META-INF/**/LICENSE.txt",
+                "META-INF/**/NOTICE.txt",
+                "META-INF/*.version",
+                "kotlin-tooling-metadata.json",
+            )
+        }
     }
 
     buildTypes {
@@ -36,8 +55,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        }
     }
 
     buildFeatures {
@@ -58,7 +79,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.material3.adaptive.navigation.suite)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
 
