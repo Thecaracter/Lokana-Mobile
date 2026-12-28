@@ -10,3 +10,5 @@
 local.properties
 app/build/
 app/release/
+# CI-restored stable debug keystore (secret, never commit)
+/debug.keystore

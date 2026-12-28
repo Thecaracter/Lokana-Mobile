@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Sodium-Android"
+rootProject.name = "Lokana-Mobile"
 include(":app")

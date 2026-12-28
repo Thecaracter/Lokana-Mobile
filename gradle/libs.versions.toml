@@ -1,14 +1,17 @@
 [versions]
-agp = "8.6.1"
-kotlin = "2.1.20"
-coreKtx = "1.13.1"
+# v0.3.4 safe cohort: compileSdk/targetSdk stay 35 (no behaviour
+# change before the phone test). Kotlin 2.5.0's tested range is
+# Gradle 8.14-9.8.1 with AGP 8.8.2-9.4.1; AGP 9 / targetSdk 36-37
+# are deliberately NOT taken yet.
+agp = "8.8.2"
+kotlin = "2.5.0"
+coreKtx = "1.15.0"
 junit = "4.13.2"
-activityCompose = "1.9.2"
-lifecycle = "2.8.5"
-composeBom = "2024.09.00"
-navigationCompose = "2.8.0"
-adaptiveNavigationSuite = "1.4.0"
-datastorePreferences = "1.1.1"
+activityCompose = "1.10.1"
+lifecycle = "2.9.4"
+composeBom = "2025.05.01"
+navigationCompose = "2.9.8"
+datastorePreferences = "1.1.7"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -22,7 +25,6 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-androidx-material3-adaptive-navigation-suite = { group = "androidx.compose.material3", name = "material3-adaptive-navigation-suite", version.ref = "adaptiveNavigationSuite" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastorePreferences" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
