@@ -32,6 +32,9 @@ jobs:
         run: |
           mkdir -p ~/.android
           printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          ls -l ~/.android/debug.keystore
+          sha256sum ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -iE 'SHA256|keystore type' || true
       - name: Make gradlew executable
         run: chmod +x gradlew
       - name: Run unit tests and build optimized APK (R8, debug-signed)
