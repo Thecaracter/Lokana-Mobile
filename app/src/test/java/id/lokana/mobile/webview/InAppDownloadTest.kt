@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.io.path.createTempDirectory
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -67,7 +68,7 @@ class InAppDownloadTest {
 
     @Test
     fun resolveUniqueFileNeverOverwrites() {
-        val dir = createTempDir("sodium-dl-test")
+        val dir = createTempDirectory("sodium-dl-test").toFile()
         try {
             File(dir, "a.pdf").writeText("lama")
             assertEquals("a (2).pdf", InAppDownload.resolveUniqueFile(dir, "a.pdf").name)
@@ -254,7 +255,7 @@ class InAppDownloadTest {
 
     @Test
     fun downloadStreamsToFileWithoutLoadingAllInMemory() {
-        val dir = createTempDir("sodium-dl-test")
+        val dir = createTempDirectory("sodium-dl-test").toFile()
         try {
             val body = ByteArray(100_000) { (it % 251).toByte() }
             var progressCalls = 0
@@ -277,7 +278,7 @@ class InAppDownloadTest {
 
     @Test
     fun downloadHttpErrorIsFailedNotSuccess() {
-        val dir = createTempDir("sodium-dl-test")
+        val dir = createTempDirectory("sodium-dl-test").toFile()
         try {
             val outcome = InAppDownload.download(
                 request(),
@@ -293,7 +294,7 @@ class InAppDownloadTest {
 
     @Test
     fun downloadEvilRedirectIsRejected() {
-        val dir = createTempDir("sodium-dl-test")
+        val dir = createTempDirectory("sodium-dl-test").toFile()
         try {
             val outcome = InAppDownload.download(
                 request(),
@@ -311,7 +312,7 @@ class InAppDownloadTest {
 
     @Test
     fun downloadCancelDeletesPartialFile() {
-        val dir = createTempDir("sodium-dl-test")
+        val dir = createTempDirectory("sodium-dl-test").toFile()
         try {
             val body = ByteArray(200_000) { 7 }
             val cancelled = AtomicBoolean(false)

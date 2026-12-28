@@ -1315,6 +1315,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val release = when (val state = updateState.value) {
             is UpdateState.Available -> state.release
             is UpdateState.NeedInstallPermission -> state.release
+            is UpdateState.Cancelled -> state.release
             else -> return
         }
         if (updateDownloadJob?.isActive == true) return
@@ -1343,6 +1344,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             updateDownloadId = downloadId
+            if (!isActive || generation != updateGeneration) {
+                // Cancelled while enqueueing: remove the orphan
+                // DownloadManager entry and its partial file.
+                try {
+                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                        as DownloadManager
+                    manager.remove(downloadId)
+                } catch (_: Exception) { }
+                AppUpdater.deleteUpdateFile(context, release)
+                return@launch
+            }
             var lastBytes = -1L
             var lastStatus = -1
             while (true) {
@@ -1359,7 +1371,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (progress.status) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         val verified = AppUpdater.verifyDownload(context, release)
-                        if (!verified) AppUpdater.deleteUpdateFile(context, release)
+                        if (!verified || !isActive || generation != updateGeneration) {
+                            AppUpdater.deleteUpdateFile(context, release)
+                        }
                         if (isActive) {
                             updateState.value = if (verified) {
                                 UpdateState.ReadyToInstall(release)

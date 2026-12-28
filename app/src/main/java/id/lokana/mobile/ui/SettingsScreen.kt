@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -166,7 +166,7 @@ fun SettingsScreen(
                     deleteConfirming = deleteConfirmId == service.id,
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             // Reset to empty (user request 2026-12-06): a fresh install
             // starts with zero services, and an existing user can get
@@ -199,7 +199,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Umum") }
             item {
@@ -240,7 +240,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Keamanan") }
             item {
@@ -269,7 +269,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Tampilan") }
             item {
@@ -305,7 +305,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Adblock") }
             item {
@@ -367,7 +367,7 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Agent") }
             item {
@@ -602,7 +602,7 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                 )
             }
-            item { Divider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
+            item { HorizontalDivider(color = LkBorderStrong, modifier = Modifier.padding(vertical = 8.dp)) }
 
             item { SectionTitle("Data & Tentang") }
             item {
@@ -700,6 +700,16 @@ fun SettingsScreen(
                             TextButton(onClick = viewModel::cancelUpdateDownload) {
                                 Text("Batalkan unduhan", color = LkText)
                             }
+                        }
+                        is UpdateState.Cancelled -> {
+                            Button(
+                                onClick = viewModel::downloadAppUpdate,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LkAccent,
+                                    contentColor = LkOnAccent,
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                            ) { Text("Unduh lagi", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                         }
                         else -> {}
                     }
